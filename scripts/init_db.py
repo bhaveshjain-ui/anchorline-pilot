@@ -22,6 +22,8 @@ RULES_V1: dict = {
     "min_avg_dollar_volume": 20000000, "no_entries_after_et": "15:00", "final_close_et": "15:45",
     "banned_symbols": [], "banned_sectors": [], "report_time_ist": "19:00", "allow_short": False,
     "allow_margin": False, "pilot_end_date": "2026-12-18", "min_completed_trades_target": 20,
+    "min_order_usd": 500, "min_reason_chars": 40, "starting_equity": 100000, "no_entries_on_final_day": True,
+    "allowed_exchanges": ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"], "allowed_asset_classes": ["us_equity"],
 }
 
 # (name, ownership %, contact). Percentages sum to exactly 100.00.

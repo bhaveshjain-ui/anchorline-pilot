@@ -1,7 +1,7 @@
 """Validated access to the ACTIVE RuleSet. All code reads rules through get_active_rules()."""
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -36,7 +36,29 @@ class Rules(BaseModel):
     pilot_end_date: str
     min_completed_trades_target: int = Field(ge=0)
 
+    # Added in step 2 (risk guard). Defaults apply when an older RuleSet lacks them.
+    min_order_usd: float = Field(default=500, ge=0)
+    min_reason_chars: int = Field(default=40, ge=1)
+    starting_equity: float = Field(default=100000, gt=0)
+    no_entries_on_final_day: bool = True
+    allowed_exchanges: list[str] = ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"]
+    allowed_asset_classes: list[str] = ["us_equity"]
+
     version: int = 0
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "Rules":
+        if not (self.target_position_pct <= self.trim_threshold_pct <= self.max_position_pct):
+            raise ValueError("need target_position_pct <= trim_threshold_pct <= max_position_pct")
+        return self
+
+    @property
+    def banned_symbols_set(self) -> set[str]:
+        return {s.strip().upper() for s in self.banned_symbols if s and s.strip()}
+
+    @property
+    def banned_sectors_set(self) -> set[str]:
+        return {s.strip().lower() for s in self.banned_sectors if s and s.strip()}
 
 
 class NoActiveRuleSet(RuntimeError):

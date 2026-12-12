@@ -188,3 +188,21 @@ class SystemFlag(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     value: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class RiskDecision(Base):
+    """Every yes/no from the risk guard, with its reasons. Written by app/risk only."""
+    __tablename__ = "risk_decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # buy|sell|trim|banned_exit|kill_switch
+    symbol: Mapped[Optional[str]] = mapped_column(String(16), index=True)
+    approved: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    requested_qty: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    approved_qty: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    requested_notional: Mapped[Optional[float]] = mapped_column(Numeric(18, 4))
+    approved_notional: Mapped[Optional[float]] = mapped_column(Numeric(18, 4))
+    reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    signal_id: Mapped[Optional[int]] = mapped_column(ForeignKey("signals.id"))
+    rule_set_version: Mapped[Optional[int]] = mapped_column(Integer)
+    context: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
