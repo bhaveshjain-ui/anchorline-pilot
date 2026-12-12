@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     PILOT_START: date = date(2026, 12, 14)
     PILOT_END: date = date(2026, 12, 18)
 
-    SEC_USER_AGENT: str = "AnchorlinePilot research-bot contact@example.com"
+    SEC_USER_AGENT: str = "Anchorline Pilot student-project contact-pending@example.com"  # replace with real Gmail once added
 
 
 @lru_cache

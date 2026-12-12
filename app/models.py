@@ -33,6 +33,13 @@ class Source(TimestampMixin, Base):
     losses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     neutrals: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # How to fetch it (app/news/fetchers.py registry key) + fetcher settings (feed URLs, limits...).
+    fetcher: Mapped[Optional[str]] = mapped_column(String(32))  # alpaca_news|sec_8k|rss
+    config: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
+    last_fetched_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[Optional[str]] = mapped_column(String(16))  # ok|error
+    last_error: Mapped[Optional[str]] = mapped_column(Text)
+    last_count: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 class NewsItem(TimestampMixin, Base):
@@ -46,6 +53,8 @@ class NewsItem(TimestampMixin, Base):
     symbols: Mapped[list[str]] = mapped_column(JSON, default=list)
     raw: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
     content_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    no_stock: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # no clear tradable stock
+    suspicious: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # looks like prompt injection
     source: Mapped[Source] = relationship()
 
 
@@ -209,3 +218,17 @@ class RiskDecision(Base):
     # Set when an approved decision is bound to exactly one broker order (see app/risk/approval.py).
     client_order_id: Mapped[Optional[str]] = mapped_column(String(64))
     __table_args__ = (UniqueConstraint("client_order_id", name="uq_risk_decisions_client_order_id"),)
+
+
+class EconomicEvent(TimestampMixin, Base):
+    """Scheduled macro releases. BACKGROUND ONLY: never a reason to trade on their own."""
+    __tablename__ = "economic_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    time_et: Mapped[Optional[str]] = mapped_column(String(8))
+    name: Mapped[str] = mapped_column(String(300), nullable=False)
+    agency: Mapped[Optional[str]] = mapped_column(String(100))
+    importance: Mapped[str] = mapped_column(String(10), default="medium", nullable=False)  # low|medium|high
+    url: Mapped[Optional[str]] = mapped_column(String(500))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("event_date", "name", name="uq_economic_event_date_name"),)

@@ -43,6 +43,7 @@ class Rules(BaseModel):
     last_day_no_entries_after_et: str = "12:00"  # on pilot_end_date, buys allowed only before this ET time
     allowed_exchanges: list[str] = ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"]
     allowed_asset_classes: list[str] = ["us_equity"]
+    news_max_age_hours: float = Field(default=18, gt=0)  # older stories are never used for new trade ideas
 
     version: int = 0
 

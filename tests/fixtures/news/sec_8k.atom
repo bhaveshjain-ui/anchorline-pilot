@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Latest Filings</title>
+<entry>
+<title>8-K - ACME ROBOTICS INC (0000111111) (Filer)</title>
+<link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/111111/000011111126000042/0000111111-26-000042-index.htm"/>
+<summary type="html"> &lt;b&gt;Filed:&lt;/b&gt; 2026-12-15 &lt;b&gt;AccNo:&lt;/b&gt; 0000111111-26-000042 &lt;b&gt;Size:&lt;/b&gt; 120 KB&lt;br&gt;Item 1.01: Entry into a Material Definitive Agreement&lt;br&gt;Item 9.01: Financial Statements and Exhibits</summary>
+<updated>2026-12-15T08:30:00-05:00</updated>
+<category scheme="https://www.sec.gov/" label="form type" term="8-K"/>
+<id>urn:tag:sec.gov,2008:accession-number=0000111111-26-000042</id>
+</entry>
+<entry>
+<title>8-K - ACME ROBOTICS INC (0000111111) (Filer)</title>
+<link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/111111/000011111126000042/0000111111-26-000042-index.htm"/>
+<summary type="html">duplicate entry</summary>
+<updated>2026-12-15T08:30:00-05:00</updated>
+<id>urn:dup</id>
+</entry>
+<entry>
+<title>4 - INSIDER PERSON (0000999999) (Reporting)</title>
+<link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/999999/x-index.htm"/>
+<summary type="html">Form 4</summary>
+<updated>2026-12-15T08:00:00-05:00</updated>
+<id>urn:f4</id>
+</entry>
+<entry>
+<title>8-K - PRIVATE HOLDINGS LLC (0000222222) (Filer)</title>
+<link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/222222/000022222226000001/0000222222-26-000001-index.htm"/>
+<summary type="html">&lt;b&gt;Filed:&lt;/b&gt; 2026-12-15&lt;br&gt;Item 5.02: Departure of Directors or Certain Officers</summary>
+<updated>2026-12-15T07:45:00-05:00</updated>
+<id>urn:priv</id>
+</entry>
+</feed>

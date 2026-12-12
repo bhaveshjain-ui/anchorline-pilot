@@ -32,6 +32,11 @@ app/
     sector.py      SEC EDGAR SIC industry lookup (best effort)
     types.py       plain dataclasses returned by the broker (no buying_power exposed)
   news/            news/filing fetchers -> NewsItem
+    fetchers.py    FETCHERS registry: alpaca_news, sec_8k (throttled, SEC_USER_AGENT), rss (press wires)
+    ingest.py      ingest_all(): per-source isolation, dedupe (url + headline hash), tradable filter,
+                   no_stock flag; recent_news(): only stories younger than rule news_max_age_hours (18)
+    sanitize.py    clean_text, normalize_url, extract_tickers, symbol_is_mentioned, looks_like_injection
+    economic.py    EconomicEvent seed (Dec 2026 Fed/BLS) - background only, never a trade reason
   analysis/        LLM news -> Signal + scoring
   risk/            risk guard: approves/rejects every order
     guard.py       check_buy / check_sell / check_drawdown (kill switch) / must_sell_by /
@@ -73,6 +78,16 @@ docs/BRIEF.md      the brief (source of truth)
 - Market data: latest price from IEX (real-time, free); daily volume from SIP bars ending 16 min ago (free plan allows delayed SIP), falling back to IEX.
 - Static test (`test_no_code_outside_broker_calls_alpaca_submit...`) fails if any other module calls submit_order.
 
+## News notes
+- Sources are DB rows (`sources.fetcher` + `sources.config` JSON + trust + active). Manage with
+  `scripts/sources.py list|trust|enable|disable|add-rss|set-feeds`; re-seeding never overwrites manual changes.
+- Alpaca news (2026: mostly aggregator "fiscal.ai", incl. foreign filings) tags look-alike tickers, so its
+  config has `verify_symbols_by_name: true`: a symbol is kept only if the story names the company or shows
+  `(SYM)`, `$SYM`, `EXCH: SYM`.
+- GlobeNewswire RSS returns 403 from the dev machine (bot protection); it stays configured and is skipped
+  with a logged error. Many GNW releases still arrive via Alpaca news.
+- `NewsItem.suspicious` flags prompt-injection-looking text; the text is stored as data and never obeyed.
+
 ## Commands
 ```
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
@@ -80,4 +95,5 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/uvicorn app.main:app --reload
 .venv/Scripts/python scripts/check_alpaca.py AAPL   # read-only live check
+.venv/Scripts/python scripts/fetch_news.py          # one real news fetch + summary
 ```

@@ -208,6 +208,22 @@ class AlpacaBroker:
                           exchange=_s(a.exchange).upper(), fractionable=bool(getattr(a, "fractionable", False)),
                           shortable=bool(getattr(a, "shortable", False)), sector=sector)
 
+    def get_tradable_assets(self) -> dict[str, str]:
+        """{symbol: company name} for all active, tradable US equities on Alpaca (cached per UTC day)."""
+        today = datetime.now(timezone.utc).date()
+        if getattr(self, "_tradable", None) and self._tradable[0] == today:
+            return self._tradable[1]
+        from alpaca.trading.enums import AssetClass, AssetStatus
+        from alpaca.trading.requests import GetAssetsRequest
+        req = GetAssetsRequest(status=AssetStatus.ACTIVE, asset_class=AssetClass.US_EQUITY)
+        rows = self._call("get_all_assets", lambda: self.trading.get_all_assets(req))
+        assets = {str(a.symbol).upper(): str(getattr(a, "name", "") or "") for a in rows if getattr(a, "tradable", False)}
+        self._tradable = (today, assets)
+        return assets
+
+    def get_tradable_symbols(self) -> set[str]:
+        return set(self.get_tradable_assets())
+
     # ------------------------------------------------------------ orders (approval required)
     def submit_order(self, session: Session, approval: OrderApproval, *, ref_price: Optional[float] = None) -> BrokerOrder:
         """Submit a market DAY order. Requires a DB-verified OrderApproval. Idempotent by client_order_id."""

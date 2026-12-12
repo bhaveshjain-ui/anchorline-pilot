@@ -24,6 +24,7 @@ RULES_V1: dict = {
     "allow_margin": False, "pilot_end_date": "2026-12-18", "min_completed_trades_target": 20,
     "min_order_usd": 500, "min_reason_chars": 40, "starting_equity": 100000, "last_day_no_entries_after_et": "12:00",
     "allowed_exchanges": ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"], "allowed_asset_classes": ["us_equity"],
+    "news_max_age_hours": 18,
 }
 
 # (name, ownership %, contact). Percentages sum to exactly 100.00.
@@ -45,12 +46,22 @@ FAMILIES: list[tuple[str, str, str]] = [
 ]
 assert sum(Decimal(p) for _, p, _ in FAMILIES) == Decimal("100.00")
 
-SOURCES: list[tuple[str, str, str, float]] = [
-    ("Alpaca News (Benzinga)", "news_api", "https://data.alpaca.markets/v1beta1/news", 0.70),
-    ("SEC EDGAR 8-K", "sec_filing", "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K", 0.80),
-    ("GlobeNewswire", "press_wire", "https://www.globenewswire.com/", 0.60),
-    ("PR Newswire", "press_wire", "https://www.prnewswire.com/", 0.60),
-    ("Business Wire", "press_wire", "https://www.businesswire.com/", 0.60),
+# name, type, url, trust, fetcher, config. Seed only fills these in; later changes (trust, on/off,
+# feeds) are made in the DB via scripts/sources.py and are never overwritten by re-seeding.
+SOURCES: list[tuple[str, str, str, float, str, dict]] = [
+    ("Alpaca News (Benzinga)", "news_api", "https://data.alpaca.markets/v1beta1/news", 0.70, "alpaca_news",
+     {"limit": 50, "max_pages": 2, "lookback_hours": 24, "verify_symbols_by_name": True}),
+    ("SEC EDGAR 8-K", "sec_filing",
+     "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&company=&dateb=&owner=include"
+     "&start=0&count=100&output=atom", 0.80, "sec_8k", {"forms": ["8-K", "8-K/A"]}),
+    ("GlobeNewswire", "press_wire", "https://www.globenewswire.com/", 0.60, "rss",
+     {"feeds": ["https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/"
+                "GlobeNewswire%20-%20News%20about%20Public%20Companies"]}),
+    ("PR Newswire", "press_wire", "https://www.prnewswire.com/", 0.60, "rss",
+     {"feeds": ["https://www.prnewswire.com/rss/news-releases-list.rss"]}),
+    ("Business Wire", "press_wire", "https://www.businesswire.com/", 0.60, "rss",
+     {"feeds": ["https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEF9YXA==",
+                "https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeGVtRWA=="]}),
 ]
 
 
@@ -62,11 +73,16 @@ def seed(session: Session) -> None:
     for name, pct, contact in FAMILIES:
         if session.scalar(select(Family).where(Family.name == name)) is None:
             session.add(Family(name=name, ownership_pct=Decimal(pct), contact_name=contact))
-    for name, typ, url, trust in SOURCES:
-        if session.scalar(select(Source).where(Source.name == name)) is None:
-            session.add(Source(name=name, type=typ, url=url, initial_trust=trust,
-                               trust_score=trust, active=False))
+    for name, typ, url, trust, fetcher, config in SOURCES:
+        src = session.scalar(select(Source).where(Source.name == name))
+        if src is None:
+            session.add(Source(name=name, type=typ, url=url, initial_trust=trust, trust_score=trust,
+                               active=True, fetcher=fetcher, config=config))
+        elif src.fetcher is None:  # upgrade the step-1 placeholder once; never touch it again
+            src.fetcher, src.config, src.url, src.active = fetcher, config, url, True
     session.commit()
+    from app.news.economic import seed_economic_events
+    seed_economic_events(session)
 
 
 def run_migrations(url: str | None = None) -> None:
