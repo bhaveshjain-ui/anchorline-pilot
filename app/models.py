@@ -1,0 +1,190 @@
+"""SQLAlchemy ORM models. All timestamps are stored in UTC."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from typing import Any, Optional
+
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class Source(TimestampMixin, Base):
+    __tablename__ = "sources"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)  # news_api|sec_filing|press_wire|other
+    url: Mapped[Optional[str]] = mapped_column(String(500))
+    initial_trust: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    trust_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    wins: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    losses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    neutrals: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class NewsItem(TimestampMixin, Base):
+    __tablename__ = "news_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), nullable=False, index=True)
+    url: Mapped[str] = mapped_column(String(1000), unique=True, nullable=False)
+    headline: Mapped[str] = mapped_column(Text, nullable=False)
+    summary: Mapped[Optional[str]] = mapped_column(Text)
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
+    symbols: Mapped[list[str]] = mapped_column(JSON, default=list)
+    raw: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
+    content_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    source: Mapped[Source] = relationship()
+
+
+class Signal(TimestampMixin, Base):
+    __tablename__ = "signals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    news_item_id: Mapped[int] = mapped_column(ForeignKey("news_items.id"), nullable=False, index=True)
+    symbol: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    direction: Mapped[str] = mapped_column(String(8), nullable=False)  # long|skip
+    event_type: Mapped[Optional[str]] = mapped_column(String(64))
+    confidence: Mapped[Optional[float]] = mapped_column(Float)
+    expected_move_pct: Mapped[Optional[float]] = mapped_column(Float)
+    holding_days: Mapped[Optional[int]] = mapped_column(Integer)
+    thesis: Mapped[Optional[str]] = mapped_column(Text)
+    key_facts: Mapped[Optional[list[Any]]] = mapped_column(JSON)
+    risks: Mapped[Optional[list[Any]]] = mapped_column(JSON)
+    final_score: Mapped[Optional[float]] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(16), default="new", nullable=False)  # new|traded|rejected|expired
+    rejection_reason: Mapped[Optional[str]] = mapped_column(Text)
+    news_item: Mapped[NewsItem] = relationship()
+
+
+class Trade(TimestampMixin, Base):
+    __tablename__ = "trades"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    signal_id: Mapped[Optional[int]] = mapped_column(ForeignKey("signals.id"), index=True)
+    symbol: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    qty: Mapped[float] = mapped_column(Numeric(18, 6), nullable=False)
+    entry_price: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    entry_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    exit_price: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    exit_time: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    reason_text: Mapped[str] = mapped_column(Text, nullable=False)
+    news_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    source_id: Mapped[Optional[int]] = mapped_column(ForeignKey("sources.id"))
+    source_trust_at_entry: Mapped[Optional[float]] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)  # pending|open|closed|cancelled
+    realized_pnl: Mapped[Optional[float]] = mapped_column(Numeric(18, 4))
+    realized_pnl_pct: Mapped[Optional[float]] = mapped_column(Float)
+    exit_reason: Mapped[Optional[str]] = mapped_column(Text)
+    deadline_date: Mapped[Optional[date]] = mapped_column(Date)
+    rule_set_version: Mapped[Optional[int]] = mapped_column(Integer)
+    orders: Mapped[list["OrderRecord"]] = relationship(back_populates="trade")
+
+
+class OrderRecord(TimestampMixin, Base):
+    __tablename__ = "order_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trade_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trades.id"), index=True)
+    side: Mapped[str] = mapped_column(String(8), nullable=False)  # buy|sell
+    alpaca_order_id: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    client_order_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    status: Mapped[Optional[str]] = mapped_column(String(32))
+    qty: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    filled_qty: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    filled_avg_price: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+    submitted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    filled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    raw: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
+    trade: Mapped[Optional[Trade]] = relationship(back_populates="orders")
+
+
+class EmailRecord(TimestampMixin, Base):
+    __tablename__ = "email_records"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    direction: Mapped[str] = mapped_column(String(4), nullable=False)  # in|out
+    message_id: Mapped[str] = mapped_column(String(500), unique=True, nullable=False)
+    from_addr: Mapped[Optional[str]] = mapped_column(String(320))
+    to_addr: Mapped[Optional[str]] = mapped_column(String(1000))
+    subject: Mapped[Optional[str]] = mapped_column(Text)
+    body: Mapped[Optional[str]] = mapped_column(Text)
+    received_or_sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    classification: Mapped[Optional[str]] = mapped_column(String(64))
+    auth_passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    action_taken: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class RuleSet(TimestampMixin, Base):
+    __tablename__ = "rule_sets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, unique=True, nullable=False)
+    rules: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    changed_by_email_id: Mapped[Optional[int]] = mapped_column(ForeignKey("email_records.id"))
+    change_summary: Mapped[Optional[str]] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+
+
+class CostLedger(TimestampMixin, Base):
+    __tablename__ = "cost_ledger"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(16), nullable=False)  # llm|hosting|data|other
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0, nullable=False)
+
+
+class Family(TimestampMixin, Base):
+    __tablename__ = "families"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
+    ownership_pct: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
+    contact_name: Mapped[Optional[str]] = mapped_column(String(200))
+
+
+class EquitySnapshot(Base):
+    __tablename__ = "equity_snapshots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    equity: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False)
+    cash: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False)
+    positions_value: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False)
+    spy_price: Mapped[Optional[float]] = mapped_column(Numeric(18, 6))
+
+
+class LearningLog(Base):
+    __tablename__ = "learning_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), nullable=False, index=True)
+    trade_id: Mapped[Optional[int]] = mapped_column(ForeignKey("trades.id"))
+    old_trust: Mapped[float] = mapped_column(Float, nullable=False)
+    new_trust: Mapped[float] = mapped_column(Float, nullable=False)
+    explanation: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class RunLog(Base):
+    __tablename__ = "run_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    job: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)  # ok|error|skipped
+    message: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class SystemFlag(TimestampMixin, Base):
+    __tablename__ = "system_flags"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    value: Mapped[Optional[str]] = mapped_column(Text)

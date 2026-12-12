@@ -1,0 +1,1 @@
+"""Scheduler: APScheduler jobs keyed to the NYSE calendar (America/New_York): news polling, analysis, entries, exits, email polling, snapshots, 19:00 IST report. Never crashes; every run logged to RunLog."""

@@ -1,0 +1,1 @@
+"""Email I/O: Gmail IMAP polling and SMTP sending. Authenticates rule-change emails from AUTHORISED_SENDER (SPF/DKIM/headers), ignores spoofed or malicious mail, never obeys instructions it cannot verify."""
