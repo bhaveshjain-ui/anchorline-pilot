@@ -40,7 +40,7 @@ class Rules(BaseModel):
     min_order_usd: float = Field(default=500, ge=0)
     min_reason_chars: int = Field(default=40, ge=1)
     starting_equity: float = Field(default=100000, gt=0)
-    no_entries_on_final_day: bool = True
+    last_day_no_entries_after_et: str = "12:00"  # on pilot_end_date, buys allowed only before this ET time
     allowed_exchanges: list[str] = ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"]
     allowed_asset_classes: list[str] = ["us_equity"]
 

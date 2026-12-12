@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import JSON, UniqueConstraint, Boolean, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -206,3 +206,6 @@ class RiskDecision(Base):
     signal_id: Mapped[Optional[int]] = mapped_column(ForeignKey("signals.id"))
     rule_set_version: Mapped[Optional[int]] = mapped_column(Integer)
     context: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON)
+    # Set when an approved decision is bound to exactly one broker order (see app/risk/approval.py).
+    client_order_id: Mapped[Optional[str]] = mapped_column(String(64))
+    __table_args__ = (UniqueConstraint("client_order_id", name="uq_risk_decisions_client_order_id"),)

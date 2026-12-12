@@ -24,14 +24,23 @@ app/
   models.py        all ORM models
   rules.py         get_active_rules(session): validated active RuleSet
   main.py          FastAPI app (/health), runs paper guard at startup
+  retry.py         call_with_retries(): shared retry/backoff for every external call
   broker/          alpaca-py wrapper (paper only, cash-based sizing)
+    alpaca.py      AlpacaBroker: account, positions, open orders, clock, calendar, price, avg volume,
+                   asset quote, cancel, submit_order (needs a DB-verified OrderApproval)
+    monitor.py     take_equity_snapshot (incl. SPY), check_calendar (vs risk/calendar.py)
+    sector.py      SEC EDGAR SIC industry lookup (best effort)
+    types.py       plain dataclasses returned by the broker (no buying_power exposed)
   news/            news/filing fetchers -> NewsItem
   analysis/        LLM news -> Signal + scoring
   risk/            risk guard: approves/rejects every order
     guard.py       check_buy / check_sell / check_drawdown (kill switch) / must_sell_by /
                    find_trims / find_banned_holdings; logs every decision to risk_decisions
     calendar.py    offline NYSE trading days (holidays 2026-27)
+    approval.py    bind_approval / verify_approval: one approved RiskDecision <-> one client_order_id
   execution/       ONLY order submitter (after risk approval), exits
+    orders.py      execute_buy / execute_sell / cancel_open_orders / build_portfolio_state
+    reconcile.py   reconcile(): sync orders, fills, partial fills, positions with Alpaca (idempotent)
   learning/        source-trust updates + LearningLog
   email_io/        IMAP in / SMTP out, sender authentication
   reporting/       19:00 IST daily report, alerts
@@ -55,7 +64,14 @@ docs/BRIEF.md      the brief (source of truth)
 ## Risk guard notes
 - Buy inputs: `BuyRequest` + `AssetInfo` + `PortfolioState` (equity, cash, positions, pending buys). There is NO buying_power field on purpose.
 - Kill switches: `TRADING_ENABLED` env, SystemFlag `trading_enabled="false"`, SystemFlag `buying_halted` (set automatically when equity falls more than `max_drawdown_kill_pct` below `starting_equity`). Sells are always allowed for owned shares.
-- Rule keys added in step 2 (with defaults if missing): min_order_usd, min_reason_chars, starting_equity, no_entries_on_final_day, allowed_exchanges, allowed_asset_classes.
+- Rule keys added in step 2 (with defaults if missing): min_order_usd, min_reason_chars, starting_equity, last_day_no_entries_after_et (12:00), allowed_exchanges, allowed_asset_classes.
+
+## Broker / execution notes
+- Order tag (client_order_id): `AL-T<trade id>-<B|S>-D<risk decision id>`. Saved to the DB BEFORE sending; the broker looks it up at Alpaca before every (re)try, so restarts/retries never duplicate. An order that never reached Alpaca is marked `not_sent` by reconcile and is NOT resent.
+- Trade state is always recomputed from its orders' fills (`recompute_trade`), so reconcile can run any number of times.
+- DRY_RUN=true: the full flow runs but the broker returns a simulated `dry_run` fill at the latest price; nothing is sent. Simulated holdings count as positions/cash used.
+- Market data: latest price from IEX (real-time, free); daily volume from SIP bars ending 16 min ago (free plan allows delayed SIP), falling back to IEX.
+- Static test (`test_no_code_outside_broker_calls_alpaca_submit...`) fails if any other module calls submit_order.
 
 ## Commands
 ```
@@ -63,4 +79,5 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
 .venv/Scripts/alembic upgrade head && .venv/Scripts/python scripts/init_db.py
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/uvicorn app.main:app --reload
+.venv/Scripts/python scripts/check_alpaca.py AAPL   # read-only live check
 ```

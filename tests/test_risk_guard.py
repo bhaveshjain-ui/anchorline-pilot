@@ -175,8 +175,24 @@ def test_cutoff_read_from_rules(db):
     assert_rejected(buy(db), "too late")
 
 
-def test_rejects_on_last_pilot_day(db):
-    assert_rejected(buy(db, now=datetime(2026, 12, 18, 10, 0, tzinfo=ET)), "last day")
+def test_last_pilot_day_allows_buys_before_noon(db):
+    d = buy(db, now=datetime(2026, 12, 18, 11, 59, tzinfo=ET))
+    assert d.approved
+    assert must_sell_by(date(2026, 12, 18), get_active_rules(db)) == date(2026, 12, 18)
+
+
+def test_last_pilot_day_rejects_buys_from_noon(db):
+    assert_rejected(buy(db, now=datetime(2026, 12, 18, 12, 0, tzinfo=ET)), "last day")
+
+
+def test_last_day_cutoff_read_from_rules(db):
+    change_rules(db, last_day_no_entries_after_et="10:00")
+    assert_rejected(buy(db, now=datetime(2026, 12, 18, 10, 30, tzinfo=ET)), "last day")
+    assert buy(db, sym="MSFT", a=asset("MSFT"), now=datetime(2026, 12, 18, 9, 45, tzinfo=ET)).approved
+
+
+def test_last_day_cutoff_does_not_apply_on_other_days(db):
+    assert buy(db, now=datetime(2026, 12, 17, 13, 0, tzinfo=ET)).approved
 
 
 def test_rejects_after_pilot_end(db):
@@ -399,5 +415,5 @@ def test_rules_never_allow_above_10pct_or_short(db):
 
 
 def test_seed_v1_has_step2_keys():
-    for k in ("min_order_usd", "starting_equity", "allowed_exchanges", "no_entries_on_final_day"):
+    for k in ("min_order_usd", "starting_equity", "allowed_exchanges", "last_day_no_entries_after_et"):
         assert k in RULES_V1

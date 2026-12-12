@@ -249,8 +249,9 @@ def check_buy(session: Session, req: BuyRequest, asset: AssetInfo, pf: Portfolio
     pilot_end = date.fromisoformat(rules.pilot_end_date)
     if today > pilot_end:
         return reject(f"Pilot ended on {pilot_end}")
-    if rules.no_entries_on_final_day and today == pilot_end:
-        return reject(f"{today} is the last day of the pilot: no new buys")
+    if today == pilot_end and now_et.time() >= _parse_hhmm(rules.last_day_no_entries_after_et):
+        return reject(f"Too late for the last day of the pilot: {now_et:%H:%M} ET is at/after "
+                      f"{rules.last_day_no_entries_after_et} ET last-day cut-off")
     if now_et.time() >= _parse_hhmm(rules.no_entries_after_et):
         return reject(f"Too late: {now_et:%H:%M} ET is at/after {rules.no_entries_after_et} ET cut-off")
 
