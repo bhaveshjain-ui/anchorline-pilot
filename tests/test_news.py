@@ -286,3 +286,31 @@ def test_alpaca_symbols_verified_by_company_name(db):
 def test_businesswire_feedref_stripped():
     assert normalize_url("http://www.businesswire.com/news/home/1/en/X/?feedref=abc") == \
         "http://www.businesswire.com/news/home/1/en/X/"
+
+
+# ---------------------------------------------------------------- story link vs. section page
+import pytest as _pytest
+
+from app.news.sanitize import looks_like_article_url
+
+
+@_pytest.mark.parametrize("url", [
+    "https://ventureglobal.com/2026/12/15/venture-global-and-petrochina-announce-20-year-lng-sales-and-purchase-agreement/",
+    "https://www.sec.gov/Archives/edgar/data/1649904/000110465926137100/tm2631842d1_ex99-1.htm",
+    "https://finviz.com/news/433389/wm-announces-planned-93-dividend-increase",
+    "https://www.investegate.co.uk/announcement/rns/astrazeneca--azn/astrazeneca-to-acquire-rhythm-pharmaceuticals/9925221",
+    "https://ceo.ca/newsroom?id=cdf6f59ac9ee",
+])
+def test_story_links_are_accepted(url):
+    assert looks_like_article_url(url)
+
+
+@_pytest.mark.parametrize("url", [
+    "https://www.businesswire.com/newsroom/industry/energy/oil-gas",
+    "https://www.businesswire.com/newsroom",
+    "https://www.globenewswire.com/news/technology-telecom",
+    "https://www.streetinsider.com/SEC+Filings",
+    "https://example.com/", "", "not a url",
+])
+def test_section_pages_are_refused(url):
+    assert not looks_like_article_url(url)

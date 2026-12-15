@@ -21,6 +21,7 @@ from app.config import Settings, get_settings
 from app.models import NewsItem, RunLog, Signal, Source
 from app.news.economic import events_between
 from app.news.ingest import recent_news
+from app.news.sanitize import looks_like_article_url
 from app.rules import Rules, get_active_rules
 
 log = logging.getLogger(__name__)
@@ -137,6 +138,12 @@ def run_analysis(session: Session, llm: Any, broker: Any, now: Optional[datetime
                 session.commit()
                 return rep
             price_now = price_then = move = None
+            if not looks_like_article_url(n.url):
+                session.add(Signal(news_item_id=n.id, symbol=sym, direction="skip", status="rejected",
+                                   event_type=keep[n.id], rejection_reason=(
+                                       "Pre-check: news link is a section/listing page, not the story; not sent to AI")))
+                session.commit()
+                continue
             # cheap liquidity pre-check: never spend a deep call on a stock the risk guard would refuse anyway
             try:
                 q = broker.get_asset_quote(sym)

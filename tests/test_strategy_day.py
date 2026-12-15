@@ -85,7 +85,7 @@ def src(db, name):
 
 
 def add_news(db, source_name, sym, headline, published, url=None):
-    n = NewsItem(source_id=src(db, source_name).id, url=url or f"https://example.com/{sym}/{headline[:10].replace(' ', '-')}",
+    n = NewsItem(source_id=src(db, source_name).id, url=url or f"https://example.com/{sym}/{headline.replace(' ', '-').lower()}-1234567",
                  headline=headline, summary=headline, published_at=published, symbols=[sym], raw={},
                  content_hash=headline, no_stock=False, suspicious=False)
     db.add(n)
@@ -550,6 +550,17 @@ def test_illiquid_or_penny_stock_never_reaches_deep_model(db):
     assert sig.status == "rejected" and "penny stock" in sig.rejection_reason
 
 
+def test_section_page_news_link_never_reaches_deep_model(db):
+    b, _, _ = broker()
+    add_news(db, "SEC EDGAR 8-K", "ACME", "Acme wins contract", et(TUE, 8, 30),
+             url="https://www.businesswire.com/newsroom/industry/energy/oil-gas")
+    llm = FakeLLM({"ACME": {"decision": "buy", "confidence": 0.9}})
+    run_analysis(db, llm, b, now=et(TUE, 9, 40), settings=DRY)
+    assert [c["model"] for c in llm.calls] == ["gemini-3.5-flash-lite"]  # filter only, no deep call
+    sig = db.scalar(select(Signal))
+    assert sig.status == "rejected" and "section/listing page" in sig.rejection_reason
+
+
 def test_entries_cron_first_run_today_is_0945_et():
     from app.scheduler.runner import build_scheduler
     sch = build_scheduler(startup_jobs=False)
@@ -588,11 +599,11 @@ def test_ai_budget_cheap_mode_then_stop(db):
 def test_dashboard_shows_trades_links_and_logs(db):
     from app.dashboard.simple import render
     b, _, data = broker()
-    add_news(db, "SEC EDGAR 8-K", "ACME", "Acme wins contract", et(TUE, 8, 30), url="https://example.com/acme-news")
+    add_news(db, "SEC EDGAR 8-K", "ACME", "Acme wins contract", et(TUE, 8, 30), url="https://example.com/news/acme-wins-big-contract")
     run_analysis(db, FakeLLM({"ACME": {"decision": "buy", "confidence": 0.9}}), b, now=et(TUE, 9, 40), settings=DRY)
     run_entries(db, b, now=et(TUE, 9, 45), settings=DRY)
     html = render(db, b)
-    assert "ACME" in html and 'href="https://example.com/acme-news"' in html and "0 / 20" in html
+    assert "ACME" in html and 'href="https://example.com/news/acme-wins-big-contract"' in html and "0 / 20" in html
     assert "strategy.entries" in html and "Portfolio value" in html
     db.add(RunLog(job="x", status="error", message="<script>alert(1)</script>"))
     db.commit()

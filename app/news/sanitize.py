@@ -84,3 +84,30 @@ def symbol_is_mentioned(symbol: str, company_name: str, *texts: str | None) -> b
         return True
     key = name_key(company_name)
     return bool(key) and re.search(rf"\b{re.escape(key)}", blob, re.IGNORECASE) is not None
+
+
+_ARTICLE_EXT = (".htm", ".html", ".pdf", ".txt", ".xml", ".shtml", ".aspx", ".php")
+
+
+def looks_like_article_url(url: str) -> bool:
+    """True if the link points at one story rather than a section/listing page.
+
+    A story page has at least one of: a slug of 3+ hyphen/underscore words, a numeric id of 5+ digits,
+    a document file name (.htm, .pdf, ...) or an id in the query string. Section pages such as
+    businesswire.com/newsroom/industry/energy/oil-gas have none of these and are refused."""
+    from urllib.parse import parse_qs, urlparse
+    try:
+        p = urlparse((url or "").strip())
+    except ValueError:
+        return False
+    segs = [x for x in p.path.split("/") if x]
+    if not segs and not p.query:
+        return False
+    for seg in segs:
+        low = seg.lower()
+        if low.endswith(_ARTICLE_EXT) or re.search(r"\d{5,}", seg):
+            return True
+        if len([w for w in re.split(r"[-_]+", seg) if w]) >= 3:
+            return True
+    q = parse_qs(p.query)
+    return any(re.search(r"\d{4,}|[0-9a-f]{8,}", v, re.I) for vals in q.values() for v in vals)

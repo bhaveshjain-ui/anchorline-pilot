@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, assert_paper_only, get_settings
 from app.models import RiskDecision, RunLog, SystemFlag, Trade
+from app.news.sanitize import looks_like_article_url
 from app.risk.calendar import NYSE_HOLIDAYS, add_trading_days
 from app.rules import Rules, get_active_rules
 
@@ -242,6 +243,8 @@ def check_buy(session: Session, req: BuyRequest, asset: AssetInfo, pf: Portfolio
     # 4. news link + written reason
     if not is_valid_news_url(req.news_url):
         return reject("No valid news link (http/https URL) - no reason, no trade")
+    if not looks_like_article_url(req.news_url):
+        return reject("News link is a section/listing page, not the story itself - graders must be able to check it")
     if len((req.reason_text or "").strip()) < rules.min_reason_chars:
         return reject(f"Written reason missing or shorter than {rules.min_reason_chars} characters")
 

@@ -417,3 +417,9 @@ def test_rules_never_allow_above_10pct_or_short(db):
 def test_seed_v1_has_step2_keys():
     for k in ("min_order_usd", "starting_equity", "allowed_exchanges", "last_day_no_entries_after_et"):
         assert k in RULES_V1
+
+
+
+def test_rejects_section_page_as_news_link(db):
+    """A listing page (e.g. Business Wire's energy section) cannot back a trade: graders must reach the story."""
+    assert_rejected(buy(db, url="https://www.businesswire.com/newsroom/industry/energy/oil-gas"), "section/listing page")
