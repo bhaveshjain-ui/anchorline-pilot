@@ -183,3 +183,9 @@ def calendar_check(session) -> None:
     from app.broker.monitor import check_calendar
     today = datetime.now(ET).date()
     check_calendar(session, get_broker(), today, today + timedelta(days=14))
+
+
+def publish(session) -> None:
+    """Push the dashboard page to the public Vercel site (only if PUBLISH_URL/PUBLISH_SECRET are set)."""
+    from app.reporting.publish import publish_dashboard
+    publish_dashboard(session)

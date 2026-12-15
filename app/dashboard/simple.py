@@ -26,7 +26,7 @@ table{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:24px}
 th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}
 th{background:#f6f7f9}.reason{max-width:520px}.err{color:#b42318}.skip{color:#8a6d00}</style></head><body>
 <h1>Anchorline Pilot</h1>
-<div class="muted">Paper trading only · {{ mode }} · updated {{ now_ist }} IST / {{ now_et }} ET · refreshes every minute</div>
+<div class="muted">Paper trading only · {{ mode }} · updated {{ now_ist }} IST / {{ now_et }} ET · {{ "public copy, updated every 2 minutes" if public else "refreshes every minute" }}</div>
 <div class="cards">
 <div class="card">Portfolio value<b>${{ "{:,.2f}".format(equity) }}</b></div>
 <div class="card">Cash<b>${{ "{:,.2f}".format(cash) }}</b></div>
@@ -54,7 +54,7 @@ def _ist(dt):
     return dt.astimezone(IST).strftime("%d %b %H:%M") if dt else ""
 
 
-def render(session: Session, broker=None) -> str:
+def render(session: Session, broker=None, public: bool = False) -> str:
     s = get_settings()
     rules = get_active_rules(session)
     now = datetime.now(timezone.utc)
@@ -92,4 +92,5 @@ def render(session: Session, broker=None) -> str:
                        now_et=now.astimezone(ET).strftime("%H:%M"), equity=equity, cash=cash, pnl=equity - start,
                        pnl_pct=(equity / start - 1) * 100 if start else 0, completed=completed,
                        target=rules.min_completed_trades_target, open_n=open_n, ai_cost=llm_spend_today(session, now),
-                       ai_budget=daily_budget(s, rules), acct_error=acct_error, trades=trades, logs=logs)
+                       ai_budget=daily_budget(s, rules), acct_error=acct_error, trades=trades, logs=logs,
+                       public=public)

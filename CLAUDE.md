@@ -61,6 +61,10 @@ app/
                    Karthik / Family / Mr Anand views still to build
   scheduler/       jobs.py (safe_job + TRADING_LOCK / AI_LOCK, Alpaca-clock market_open, news, analysis,
                    entries, exits, final_selloff, eod_cancel, reconcile, snapshots) + runner.py (cron, ET)
+deploy/vercel/     public read-only dashboard (FastAPI on Vercel, project anchorline-pilot ->
+                   https://anchorline-pilot-two.vercel.app): stores the page in Vercel Blob; /api/publish needs
+                   PUBLISH_SECRET. No Alpaca keys / DB / trading code on Vercel. Fed by app/reporting/publish.py
+                   (scheduler job "publish" every 2 min, or scripts/publish_dashboard.py --loop).
 alembic/           migrations
 scripts/init_db.py create tables + idempotent seed (RuleSet v1, 14 families, sources)
 tests/             pytest suite

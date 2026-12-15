@@ -26,6 +26,7 @@ SCHEDULE = [
     ("snapshot_market", jobs.snapshot, None, dict(day_of_week=WD, hour="9-16", minute="*/5")),
     ("snapshot_hourly", jobs.snapshot_offhours, None, dict(minute="7")),
     ("calendar_check", jobs.calendar_check, None, dict(day_of_week=WD, hour="8", minute="0")),
+    ("publish", jobs.publish, None, dict(minute="*/2", second="40")),
 ]
 
 
