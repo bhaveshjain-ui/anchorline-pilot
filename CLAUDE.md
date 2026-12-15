@@ -57,8 +57,10 @@ app/
   learning/        trust.py: learn_from_closed_trades (vs SPY from equity snapshots; +-trust_step in [0.2,0.95])
   email_io/        IMAP in / SMTP out, sender authentication
   reporting/       19:00 IST daily report, alerts
-  dashboard/       Karthik / Family / Mr Anand views
-  scheduler/       jobs.py (safe_job wrapper, news_cycle, entries, exits, eod_cancel, snapshot) + runner.py (cron, ET)
+  dashboard/       simple.py: one-page live dashboard at / (portfolio, trades + reasons + links, logs);
+                   Karthik / Family / Mr Anand views still to build
+  scheduler/       jobs.py (safe_job + TRADING_LOCK / AI_LOCK, Alpaca-clock market_open, news, analysis,
+                   entries, exits, final_selloff, eod_cancel, reconcile, snapshots) + runner.py (cron, ET)
 alembic/           migrations
 scripts/init_db.py create tables + idempotent seed (RuleSet v1, 14 families, sources)
 tests/             pytest suite
@@ -107,6 +109,10 @@ docs/BRIEF.md      the brief (source of truth)
   outcome_band_pct, max_llm_usd_per_day, max_deep_calls_per_run.
 - All DB datetimes use `UTCDateTime` (stores UTC, returns aware UTC) - never store naive local times.
 - DRY_RUN holdings are marked to the latest price in build_portfolio_state (equity includes simulated P&L).
+- AI budget: AI_DAILY_BUDGET_USD (env) and rule max_llm_usd_per_day, lower wins (engine.daily_budget). From
+  AI_CHEAP_MODE_AT_PCT only the fast model is used; at 100% analysis stops (UTC day). Exits never depend on AI.
+- Live run: `start.bat` -> scripts/run_live.py (paper guard, keep-awake, auto-restart, logs/anchorline.log).
+  A socket lock (127.0.0.1:47653) stops a second scheduler copy. Emergency: scripts/emergency_stop.py.
 - Scheduler starts inside the web app when RUN_SCHEDULER=true (or `scripts/run_scheduler.py`). Buys also need
   TRADING_ENABLED=true; DRY_RUN=true means nothing is sent to Alpaca.
 
@@ -120,4 +126,7 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
 .venv/Scripts/python scripts/fetch_news.py          # one real news fetch + summary
 .venv/Scripts/python scripts/analyze_now.py         # fetch + real AI analysis, top 5 ideas (no orders)
 .venv/Scripts/python scripts/run_scheduler.py       # run all trading jobs headless
+.venv/Scripts/python scripts/preflight.py --as-live # safety check, jobs + next run in IST (no orders)
+start.bat                                           # LIVE: scheduler + dashboard http://localhost:8000
+.venv/Scripts/python scripts/emergency_stop.py      # stop new buys (--cancel also cancels orders, --resume)
 ```

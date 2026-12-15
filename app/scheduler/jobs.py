@@ -1,10 +1,13 @@
-"""Scheduled jobs. Every job runs inside safe_job(): any error is written to RunLog and swallowed, so the
-scheduler never crashes. Market-hours checks use America/New_York and the NYSE calendar."""
+"""Scheduled jobs. Every job runs inside safe_job(): errors are written to RunLog and swallowed, so one
+failing job never stops the others. Trading jobs share one lock (never two order-touching jobs at once);
+news/AI jobs share another. Market open/closed comes from the Alpaca clock (offline NYSE calendar fallback)."""
 from __future__ import annotations
 
 import logging
+import threading
+import time as _time
 import traceback
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Callable, Optional
 from zoneinfo import ZoneInfo
 
@@ -18,9 +21,14 @@ from app.risk.calendar import is_trading_day
 log = logging.getLogger(__name__)
 ET = ZoneInfo("America/New_York")
 
+TRADING_LOCK = threading.Lock()   # entries, exits, reconcile, EOD cancel, final sell-off
+AI_LOCK = threading.Lock()        # news collection + AI analysis
+LOCK_WAIT_S = 240
+
 _broker = None
 _llm = None
 _tradable: tuple[Optional[date], object] = (None, None)
+_clock_cache: tuple[float, Optional[bool]] = (0.0, None)
 
 
 def get_broker():
@@ -40,32 +48,57 @@ def get_llm():
     return _llm
 
 
-def market_open(now: Optional[datetime] = None) -> bool:
+def market_open(now: Optional[datetime] = None, use_alpaca: bool = True) -> bool:
+    """Alpaca clock (cached 60 s) when checking 'now'; offline NYSE calendar as fallback or for a given time."""
+    global _clock_cache
+    if now is None and use_alpaca:
+        ts, val = _clock_cache
+        if val is not None and _time.monotonic() - ts < 60:
+            return val
+        try:
+            val = bool(get_broker().get_clock().is_open)
+            _clock_cache = (_time.monotonic(), val)
+            return val
+        except Exception as e:  # noqa: BLE001
+            log.warning("Alpaca clock unavailable (%s); using offline calendar", e)
     et = (now or datetime.now(timezone.utc)).astimezone(ET)
     return is_trading_day(et.date()) and time(9, 30) <= et.time() < time(16, 0)
 
 
-def safe_job(name: str, fn: Callable[[object], object]) -> None:
+def safe_job(name: str, fn: Callable[[object], object], lock: Optional[threading.Lock] = None) -> None:
+    if lock is not None and not lock.acquire(timeout=LOCK_WAIT_S):
+        _log(name, "skipped", f"previous job still running after {LOCK_WAIT_S}s; skipped this run")
+        return
     session = SessionLocal()
+    t0 = _time.monotonic()
     try:
         fn(session)
+        log.info("job %s done in %.1fs", name, _time.monotonic() - t0)
     except Exception as e:  # noqa: BLE001 - never let a job kill the scheduler
         session.rollback()
         log.exception("job %s failed", name)
-        try:
-            session.add(RunLog(job=name, status="error", message=f"{type(e).__name__}: {e}\n{traceback.format_exc()[-2500:]}"))
-            session.commit()
-        except Exception:  # noqa: BLE001
-            log.exception("could not log failure of %s", name)
+        _log(name, "error", f"{type(e).__name__}: {e}\n{traceback.format_exc()[-2500:]}")
     finally:
         session.close()
+        if lock is not None:
+            lock.release()
+
+
+def _log(job: str, status: str, msg: str) -> None:
+    s = SessionLocal()
+    try:
+        s.add(RunLog(job=job, status=status, message=msg[:4000]))
+        s.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("could not write RunLog for %s", job)
+    finally:
+        s.close()
 
 
 # ------------------------------------------------------------------ job bodies
-def news_cycle(session) -> None:
-    """Fetch news from all sources, then turn fresh stories into trade ideas."""
+def news(session) -> None:
+    """Collect news from all sources (every 5 min, all the time)."""
     global _tradable
-    from app.analysis.engine import run_analysis
     from app.news.fetchers import FetchContext, SecThrottle
     from app.news.ingest import ingest_all
     s = get_settings()
@@ -78,12 +111,21 @@ def news_cycle(session) -> None:
     with httpx.Client(timeout=15.0, follow_redirects=True) as http:
         ctx = FetchContext(http=http, settings=s, now=datetime.now(timezone.utc), sec_throttle=SecThrottle())
         ingest_all(session, ctx, _tradable[1])
+
+
+def analysis(session) -> None:
+    """AI analysis of new stories. Runs on trading days 06:00-15:30 ET, so the budget is spent when we can act."""
+    from app.analysis.engine import run_analysis
     from app.analysis.llm import llm_configured
-    if llm_configured(s):
-        run_analysis(session, get_llm(), get_broker())
-    else:
+    s = get_settings()
+    et = datetime.now(ET)
+    if not is_trading_day(et.date()) or not (time(6, 0) <= et.time() <= time(15, 30)):
+        return
+    if not llm_configured(s):
         session.add(RunLog(job="analysis.run", status="skipped", message="no AI API key set (GEMINI_API_KEY)"))
         session.commit()
+        return
+    run_analysis(session, get_llm(), get_broker())
 
 
 def entries(session) -> None:
@@ -105,6 +147,13 @@ def exits(session) -> None:
     learn_from_closed_trades(session)
 
 
+def final_selloff(session) -> None:
+    """Fri 18 Dec 15:45 ET: sell everything (decide_exit sells all on the pilot end day from 15:45)."""
+    from app.rules import get_active_rules
+    if datetime.now(ET).date() >= date.fromisoformat(get_active_rules(session).pilot_end_date):
+        exits(session)
+
+
 def eod_cancel(session) -> None:
     from app.learning.trust import learn_from_closed_trades
     from app.strategy.trading import run_eod_cancel
@@ -113,13 +162,24 @@ def eod_cancel(session) -> None:
         learn_from_closed_trades(session)
 
 
+def reconcile_job(session) -> None:
+    from app.execution.reconcile import reconcile
+    from app.learning.trust import learn_from_closed_trades
+    reconcile(session, get_broker())
+    learn_from_closed_trades(session)
+
+
 def snapshot(session) -> None:
     from app.broker.monitor import take_equity_snapshot
     take_equity_snapshot(session, get_broker())
 
 
+def snapshot_offhours(session) -> None:
+    if not market_open():
+        snapshot(session)
+
+
 def calendar_check(session) -> None:
-    from datetime import timedelta
     from app.broker.monitor import check_calendar
     today = datetime.now(ET).date()
     check_calendar(session, get_broker(), today, today + timedelta(days=14))

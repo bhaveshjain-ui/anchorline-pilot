@@ -520,11 +520,22 @@ def test_scheduler_jobs_and_safe_job(db, monkeypatch):
     from app.scheduler import jobs
     from app.scheduler.runner import build_scheduler
     ids = {j.id for j in build_scheduler().get_jobs()}
-    assert {"news_cycle_market", "entries", "exits", "eod_cancel", "snapshot_market"} <= ids
+    assert {"news", "analysis", "entries", "exits", "final_selloff", "eod_cancel", "reconcile",
+            "reconcile_startup", "snapshot_market", "snapshot_hourly"} <= ids
     monkeypatch.setattr(jobs, "SessionLocal", lambda: db)
     monkeypatch.setattr(db, "close", lambda: None)
     jobs.safe_job("boom", lambda s: 1 / 0)  # must not raise
     assert db.scalar(select(RunLog).where(RunLog.job == "boom")).status == "error"
+    import threading
+    lock = threading.Lock()
+    lock.acquire()
+    monkeypatch.setattr(jobs, "LOCK_WAIT_S", 0.05)
+    ran = []
+    jobs.safe_job("busy", lambda s: ran.append(1), lock)  # previous run still holds the lock -> skipped
+    assert ran == [] and db.scalar(select(RunLog).where(RunLog.job == "busy")).status == "skipped"
+    lock.release()
+    jobs.safe_job("busy", lambda s: ran.append(1), lock)
+    assert ran == [1] and not lock.locked()
     assert jobs.market_open(et(TUE, 10, 0)) and not jobs.market_open(et(TUE, 16, 0))
     assert not jobs.market_open(et(date(2026, 12, 19), 10, 0))
 
@@ -537,3 +548,52 @@ def test_illiquid_or_penny_stock_never_reaches_deep_model(db):
     assert [c["model"] for c in llm.calls] == ["gemini-3.5-flash-lite"]  # filter only, no deep call
     sig = db.scalar(select(Signal))
     assert sig.status == "rejected" and "penny stock" in sig.rejection_reason
+
+
+def test_entries_cron_first_run_today_is_0945_et():
+    from app.scheduler.runner import build_scheduler
+    sch = build_scheduler(startup_jobs=False)
+    trig = {j.id: j.trigger for j in sch.get_jobs()}
+    first = trig["entries"].get_next_fire_time(None, et(TUE, 9, 31))
+    assert first == et(TUE, 9, 45)
+    assert trig["final_selloff"].get_next_fire_time(None, et(TUE, 10, 0)).date() == date(2026, 12, 18)
+    assert trig["eod_cancel"].get_next_fire_time(None, et(TUE, 10, 0)) == et(TUE, 15, 55)
+
+
+def test_ai_budget_cheap_mode_then_stop(db):
+    b, _, _ = broker()
+    s = Settings(_env_file=None, TRADING_ENABLED=True, DRY_RUN=True, PILOT_START=date(2026, 12, 14),
+                 LLM_MODEL_FAST="gemini-3.5-flash-lite", LLM_MODEL_DEEP="gemini-3.1-pro-preview",
+                 AI_DAILY_BUDGET_USD=3.0, AI_CHEAP_MODE_AT_PCT=80)
+    now = et(TUE, 9, 40)
+    db.add(CostLedger(date=now.astimezone(UTC).date(), category="llm", description="earlier", input_tokens=0,
+                      output_tokens=0, usd=2.5))  # 83% of $3 used
+    db.commit()
+    add_news(db, "SEC EDGAR 8-K", "ACME", "Acme wins contract", et(TUE, 8, 30))
+    llm = FakeLLM({"ACME": {"decision": "buy", "confidence": 0.9}})
+    rep = run_analysis(db, llm, b, now=now, settings=s)
+    assert rep.cheap_mode and [c["model"] for c in llm.calls] == ["gemini-3.5-flash-lite"] * 2
+    db.add(CostLedger(date=now.astimezone(UTC).date(), category="llm", description="more", input_tokens=0,
+                      output_tokens=0, usd=1.0))
+    db.commit()
+    add_news(db, "SEC EDGAR 8-K", "HOOL", "Hooli wins contract", et(TUE, 9, 0))
+    llm2 = FakeLLM()
+    assert run_analysis(db, llm2, b, now=now, settings=s).skipped_budget and llm2.calls == []
+    # selling still works when the AI budget is used up
+    run_entries(db, b, now=et(TUE, 9, 45), settings=s)
+    b.data.prices["ACME"] = 96.0
+    assert run_exits(db, b, now=et(TUE, 10, 0), settings=s) == 1
+
+
+def test_dashboard_shows_trades_links_and_logs(db):
+    from app.dashboard.simple import render
+    b, _, data = broker()
+    add_news(db, "SEC EDGAR 8-K", "ACME", "Acme wins contract", et(TUE, 8, 30), url="https://example.com/acme-news")
+    run_analysis(db, FakeLLM({"ACME": {"decision": "buy", "confidence": 0.9}}), b, now=et(TUE, 9, 40), settings=DRY)
+    run_entries(db, b, now=et(TUE, 9, 45), settings=DRY)
+    html = render(db, b)
+    assert "ACME" in html and 'href="https://example.com/acme-news"' in html and "0 / 20" in html
+    assert "strategy.entries" in html and "Portfolio value" in html
+    db.add(RunLog(job="x", status="error", message="<script>alert(1)</script>"))
+    db.commit()
+    assert "<script>alert(1)" not in render(db, None)  # escaped

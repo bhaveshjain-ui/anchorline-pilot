@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     DASHBOARD_PUBLIC_URL: str = ""
 
     TRADING_ENABLED: bool = False
+    AI_DAILY_BUDGET_USD: float = 3.0     # hard daily AI spend cap (the DB rule max_llm_usd_per_day also applies; lower wins)
+    AI_CHEAP_MODE_AT_PCT: float = 80.0   # from this % of the budget on, only the cheap model is used
     RUN_SCHEDULER: bool = False  # true in production: app/main.py starts the APScheduler jobs
     DRY_RUN: bool = True
 

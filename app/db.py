@@ -28,8 +28,18 @@ def make_engine(url: str | None = None) -> Engine:
     url = normalise_url(url or get_settings().DATABASE_URL)
     kwargs: dict = {"pool_pre_ping": True, "future": True}
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
-    return create_engine(url, **kwargs)
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    eng = create_engine(url, **kwargs)
+    if url.startswith("sqlite") and ":memory:" not in url:
+        from sqlalchemy import event
+
+        @event.listens_for(eng, "connect")
+        def _wal(dbapi_conn, _rec):  # several scheduler threads + dashboard read/write at once
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA busy_timeout=30000")
+            cur.close()
+    return eng
 
 
 engine = make_engine()

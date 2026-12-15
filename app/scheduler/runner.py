@@ -1,31 +1,47 @@
-"""Builds the APScheduler with all jobs (times in America/New_York)."""
+"""Builds the APScheduler with all jobs (cron times in America/New_York)."""
 from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.combining import OrTrigger
+from apscheduler.triggers.date import DateTrigger
 
 from app.scheduler import jobs
 
 TZ = "America/New_York"
-WEEKDAYS = "mon-fri"
+WD = "mon-fri"
+T, A = jobs.TRADING_LOCK, jobs.AI_LOCK
 
-# (job id, function, trigger kwargs)
+# (job id, function, lock, cron kwargs)
 SCHEDULE = [
-    ("news_cycle_market", jobs.news_cycle, dict(day_of_week=WEEKDAYS, hour="7-15", minute="*/5")),
-    ("news_cycle_offhours", jobs.news_cycle, dict(hour="0-6,16-23", minute="0,30")),
-    ("entries", jobs.entries, dict(day_of_week=WEEKDAYS, hour="9-15", minute="0,15,30,45")),
-    ("exits", jobs.exits, dict(day_of_week=WEEKDAYS, hour="9-15", minute="*/5")),
-    ("eod_cancel", jobs.eod_cancel, dict(day_of_week=WEEKDAYS, hour="15", minute="55")),
-    ("snapshot_market", jobs.snapshot, dict(day_of_week=WEEKDAYS, hour="9-16", minute="*/5")),
-    ("snapshot_hourly", jobs.snapshot, dict(minute="7")),
-    ("calendar_check", jobs.calendar_check, dict(day_of_week=WEEKDAYS, hour="8", minute="0")),
+    ("news", jobs.news, A, dict(minute="*/5")),
+    ("analysis", jobs.analysis, A, dict(day_of_week=WD, hour="6-15", minute="1-59/5")),
+    ("entries", jobs.entries, T, "ENTRIES"),  # 09:45, then every 15 min; run_entries enforces the cutoff
+    ("exits", jobs.exits, T, dict(day_of_week=WD, hour="9-15", minute="*/5")),
+    ("final_selloff", jobs.final_selloff, T, dict(day_of_week="fri", hour="15", minute="45", second="30")),
+    ("eod_cancel", jobs.eod_cancel, T, dict(day_of_week=WD, hour="15", minute="55")),
+    ("reconcile", jobs.reconcile_job, T, dict(minute="2-59/10")),
+    ("snapshot_market", jobs.snapshot, None, dict(day_of_week=WD, hour="9-16", minute="*/5")),
+    ("snapshot_hourly", jobs.snapshot_offhours, None, dict(minute="7")),
+    ("calendar_check", jobs.calendar_check, None, dict(day_of_week=WD, hour="8", minute="0")),
 ]
 
 
-def build_scheduler() -> BackgroundScheduler:
+def build_scheduler(startup_jobs: bool = True) -> BackgroundScheduler:
     sched = BackgroundScheduler(timezone=TZ, job_defaults={"coalesce": True, "max_instances": 1,
                                                            "misfire_grace_time": 120})
-    for job_id, fn, trig in SCHEDULE:
-        sched.add_job(jobs.safe_job, CronTrigger(timezone=TZ, **trig), args=[job_id, fn], id=job_id,
+    for job_id, fn, lock, trig in SCHEDULE:
+        trigger = (OrTrigger([CronTrigger(timezone=TZ, day_of_week=WD, hour=9, minute=45),
+                              CronTrigger(timezone=TZ, day_of_week=WD, hour="10-14", minute="0,15,30,45")])
+                   if trig == "ENTRIES" else CronTrigger(timezone=TZ, **trig))
+        sched.add_job(jobs.safe_job, trigger, args=[job_id, fn, lock], id=job_id,
                       name=job_id, replace_existing=True)
+    if startup_jobs:  # after a (re)start: sync with Alpaca first, then fetch news
+        soon = datetime.now(timezone.utc) + timedelta(seconds=5)
+        sched.add_job(jobs.safe_job, DateTrigger(soon), args=["reconcile_startup", jobs.reconcile_job, T],
+                      id="reconcile_startup")
+        sched.add_job(jobs.safe_job, DateTrigger(soon + timedelta(seconds=20)),
+                      args=["news_startup", jobs.news, A], id="news_startup")
     return sched

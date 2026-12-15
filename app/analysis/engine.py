@@ -35,6 +35,7 @@ class AnalysisReport:
     decided: int = 0
     buys: int = 0
     skipped_budget: bool = False
+    cheap_mode: bool = False
     signals: list[Signal] = field(default_factory=list)
 
 
@@ -54,6 +55,10 @@ def compute_score(confidence: float, trust: float, age_hours: float, rules: Rule
     return round(conf * trust * freshness(age_hours, rules.news_max_age_hours), 4)
 
 
+def daily_budget(settings: Settings, rules: Rules) -> float:
+    return min(settings.AI_DAILY_BUDGET_USD, rules.max_llm_usd_per_day)
+
+
 def _story_block(n: NewsItem, src: Source) -> str:
     return json.dumps({"id": n.id, "source": src.name, "symbols": n.symbols[:MAX_SYMBOLS_PER_STORY],
                        "published_utc": _aware(n.published_at).isoformat(), "headline": n.headline,
@@ -66,10 +71,11 @@ def run_analysis(session: Session, llm: Any, broker: Any, now: Optional[datetime
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     rules = get_active_rules(session)
     rep = AnalysisReport()
-    if llm_spend_today(session, now) >= rules.max_llm_usd_per_day:
+    budget = daily_budget(s, rules)
+    if llm_spend_today(session, now) >= budget:
         rep.skipped_budget = True
         session.add(RunLog(job="analysis.run", status="skipped",
-                           message=f"daily LLM budget ${rules.max_llm_usd_per_day} reached"))
+                           message=f"daily AI budget ${budget:.2f} reached; no new analysis until tomorrow (UTC)"))
         session.commit()
         return rep
 
@@ -124,7 +130,8 @@ def run_analysis(session: Session, llm: Any, broker: Any, now: Optional[datetime
         published = _aware(n.published_at)
         age_h = (now - published).total_seconds() / 3600
         for sym in n.symbols[:MAX_SYMBOLS_PER_STORY]:
-            if calls >= rules.max_deep_calls_per_run or llm_spend_today(session, now) >= rules.max_llm_usd_per_day:
+            spent = llm_spend_today(session, now)
+            if calls >= rules.max_deep_calls_per_run or spent >= budget:
                 session.add(RunLog(job="analysis.run", status="skipped",
                                    message=f"deep-call cap/budget reached; story {n.id} {sym} left for next run"))
                 session.commit()
@@ -161,8 +168,17 @@ def run_analysis(session: Session, llm: Any, broker: Any, now: Optional[datetime
                     f"Scheduled macro events today (background only, never a reason by itself): {econ}\n"
                     f"Quick-filter event type: {keep[n.id]}\n"
                     f"News link: {n.url}\n<news>\n{_story_block(n, src)}\n</news>")
+            # never send the same story+stock to the decision model twice
+            if session.scalar(select(Signal.id).where(Signal.news_item_id == n.id, Signal.symbol == sym)):
+                continue
+            cheap = spent >= budget * s.AI_CHEAP_MODE_AT_PCT / 100
+            deep_model = s.LLM_MODEL_FAST if cheap else s.LLM_MODEL_DEEP
+            if cheap and not rep.cheap_mode:
+                rep.cheap_mode = True
+                session.add(RunLog(job="analysis.run", status="warning",
+                                   message=f"AI spend ${spent:.2f} >= {s.AI_CHEAP_MODE_AT_PCT:.0f}% of ${budget:.2f}: cheap model only for the rest of the day"))
             calls += 1
-            d = call_validated(session, llm, DecideOut, model=s.LLM_MODEL_DEEP, system=DECIDE_SYSTEM, user=user,
+            d = call_validated(session, llm, DecideOut, model=deep_model, system=DECIDE_SYSTEM, user=user,
                                schema=DECIDE_SCHEMA, description=f"decide {sym} news#{n.id}", effort="medium",
                                max_tokens=8000, now=now)
             rep.decided += 1
