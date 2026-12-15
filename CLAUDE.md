@@ -12,7 +12,7 @@ Autonomous, news-driven **PAPER** trading system for Anchorline Capital (Coimbat
 - Alpaca **paper only**. Graders read orders/fills, click links, read emails, send emails as Karthik, open the dashboard.
 
 ## Stack
-Python 3.11 (Docker; 3.12 also works locally) · FastAPI (dashboard + /health) · SQLAlchemy 2.x + Alembic · Postgres via `DATABASE_URL` (SQLite fallback) · APScheduler · alpaca-py · anthropic SDK · httpx · feedparser · Gmail via imaplib/smtplib (App Password) · Jinja2 + Chart.js (CDN) · pydantic / pydantic-settings · pytest.
+Python 3.11 (Docker; 3.12 also works locally) · FastAPI (dashboard + /health) · SQLAlchemy 2.x + Alembic · Postgres via `DATABASE_URL` (SQLite fallback) · APScheduler · alpaca-py · Gemini REST (httpx; anthropic SDK optional) · httpx · feedparser · Gmail via imaplib/smtplib (App Password) · Jinja2 + Chart.js (CDN) · pydantic / pydantic-settings · pytest.
 Time: store **UTC**; schedule market jobs in **America/New_York**; display **IST (Asia/Kolkata) and ET**.
 Config: env vars only (`app/config.py`, `.env.example`). Secrets never committed.
 
@@ -38,6 +38,14 @@ app/
     sanitize.py    clean_text, normalize_url, extract_tickers, symbol_is_mentioned, looks_like_injection
     economic.py    EconomicEvent seed (Dec 2026 Fed/BLS) - background only, never a trade reason
   analysis/        LLM news -> Signal + scoring
+    llm.py         GeminiLLM (default; REST, JSON schema output, key rotation on 401/403/429) and AnthropicLLM
+                   (LLM_PROVIDER=anthropic); make_llm(), record_cost -> cost_ledger, call_validated (retry once, then skip)
+    prompts.py     filter / decide prompts + JSON schemas; news wrapped in <news> and declared untrusted
+    engine.py      run_analysis: fast-model batch filter -> deep-model BUY/SKIP per symbol with price and
+                   move-since-news (penny/illiquid stocks pre-checked and never sent to the deep model); score = confidence x source trust x freshness (1.0 -> 0.5 at max age)
+  strategy/        trading.py: run_entries (09:45 ET, every 15 min, pace toward 20 trades -> min_score_floor),
+                   run_exits (target / stop / trailing / must-sell-by 15:45 / pilot end / trims / bans),
+                   run_eod_cancel (15:55), decide_exit, pace, size_factor
   risk/            risk guard: approves/rejects every order
     guard.py       check_buy / check_sell / check_drawdown (kill switch) / must_sell_by /
                    find_trims / find_banned_holdings; logs every decision to risk_decisions
@@ -46,11 +54,11 @@ app/
   execution/       ONLY order submitter (after risk approval), exits
     orders.py      execute_buy / execute_sell / cancel_open_orders / build_portfolio_state
     reconcile.py   reconcile(): sync orders, fills, partial fills, positions with Alpaca (idempotent)
-  learning/        source-trust updates + LearningLog
+  learning/        trust.py: learn_from_closed_trades (vs SPY from equity snapshots; +-trust_step in [0.2,0.95])
   email_io/        IMAP in / SMTP out, sender authentication
   reporting/       19:00 IST daily report, alerts
   dashboard/       Karthik / Family / Mr Anand views
-  scheduler/       APScheduler jobs, RunLog
+  scheduler/       jobs.py (safe_job wrapper, news_cycle, entries, exits, eod_cancel, snapshot) + runner.py (cron, ET)
 alembic/           migrations
 scripts/init_db.py create tables + idempotent seed (RuleSet v1, 14 families, sources)
 tests/             pytest suite
@@ -88,6 +96,20 @@ docs/BRIEF.md      the brief (source of truth)
   with a logged error. Many GNW releases still arrive via Alpaca news.
 - `NewsItem.suspicious` flags prompt-injection-looking text; the text is stored as data and never obeyed.
 
+## Strategy / AI notes (step 5)
+- Provider: LLM_PROVIDER=gemini (default). LLM_MODEL_FAST=gemini-3.5-flash-lite (thinkingLevel low) filters;
+  LLM_MODEL_DEEP=gemini-3.1-pro-preview decides. Keys GEMINI_API_KEY(_2,_3): spares used automatically.
+  Gemini responseSchema rejects `additionalProperties` (stripped by _gemini_schema). Blocked answers
+  (SAFETY etc.) count as refusals. DecideOut clamps holding_days to 1-3 and confidence to 0-1.
+  Prices for cost: PRICES in app/analysis/llm.py (Gemini 3.6/3.7 Flash rates rise on 1 Jan 2027).
+- Cost guards (rules): max_llm_usd_per_day, max_deep_calls_per_run. Suspicious stories never reach the model.
+- Step-5 rule keys: first_entry_et, trailing_stop_pct, late_move_pct, trust_step, trust_min, trust_max,
+  outcome_band_pct, max_llm_usd_per_day, max_deep_calls_per_run.
+- All DB datetimes use `UTCDateTime` (stores UTC, returns aware UTC) - never store naive local times.
+- DRY_RUN holdings are marked to the latest price in build_portfolio_state (equity includes simulated P&L).
+- Scheduler starts inside the web app when RUN_SCHEDULER=true (or `scripts/run_scheduler.py`). Buys also need
+  TRADING_ENABLED=true; DRY_RUN=true means nothing is sent to Alpaca.
+
 ## Commands
 ```
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
@@ -96,4 +118,6 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
 .venv/Scripts/uvicorn app.main:app --reload
 .venv/Scripts/python scripts/check_alpaca.py AAPL   # read-only live check
 .venv/Scripts/python scripts/fetch_news.py          # one real news fetch + summary
+.venv/Scripts/python scripts/analyze_now.py         # fetch + real AI analysis, top 5 ideas (no orders)
+.venv/Scripts/python scripts/run_scheduler.py       # run all trading jobs headless
 ```

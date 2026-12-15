@@ -25,6 +25,9 @@ RULES_V1: dict = {
     "min_order_usd": 500, "min_reason_chars": 40, "starting_equity": 100000, "last_day_no_entries_after_et": "12:00",
     "allowed_exchanges": ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"], "allowed_asset_classes": ["us_equity"],
     "news_max_age_hours": 18,
+    "first_entry_et": "09:45", "trailing_stop_pct": 1.5, "late_move_pct": 8, "trust_step": 0.05,
+    "trust_min": 0.2, "trust_max": 0.95, "outcome_band_pct": 0.5, "max_llm_usd_per_day": 5.0,
+    "max_deep_calls_per_run": 12,
 }
 
 # (name, ownership %, contact). Percentages sum to exactly 100.00.

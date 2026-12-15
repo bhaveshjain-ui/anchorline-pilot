@@ -192,6 +192,26 @@ class AlpacaBroker:
         self._adv_cache[(sym, today)] = out
         return out
 
+    def get_price_at(self, symbol: str, ts: datetime) -> Optional[float]:
+        """Last traded price at/just before `ts` (1-min bars; SIP for data older than 16 min, else IEX)."""
+        from alpaca.data.enums import DataFeed
+        from alpaca.data.requests import StockBarsRequest
+        from alpaca.data.timeframe import TimeFrame
+        sym = symbol.upper()
+        ts = ts.astimezone(timezone.utc)
+        recent = datetime.now(timezone.utc) - ts < timedelta(minutes=16)
+        start = ts - timedelta(days=4)  # covers weekends/overnight: last bar before the news
+        for feed in ((DataFeed.IEX,) if recent else (DataFeed.SIP, DataFeed.IEX)):
+            req = StockBarsRequest(symbol_or_symbols=sym, timeframe=TimeFrame.Minute, start=start, end=ts, feed=feed)
+            try:
+                res = self._call(f"bars_at({sym},{feed.value})", lambda: self.data.get_stock_bars(req))
+                bars = list((getattr(res, "data", res) or {}).get(sym, []))
+            except BrokerError:
+                bars = []
+            if bars:
+                return float(bars[-1].close)
+        return None
+
     def get_asset_quote(self, symbol: str) -> AssetQuote:
         sym = symbol.upper()
         a = self._call(f"get_asset({sym})", lambda: self.trading.get_asset(sym))

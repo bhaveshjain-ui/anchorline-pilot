@@ -69,18 +69,24 @@ def build_portfolio_state(session: Session, broker: AlpacaBroker,
             pending_notional += max(o.qty - o.filled_qty, 0) * px
             pending_syms.add(o.symbol.upper())
     cash = acct.cash
+    sim_pnl = 0.0  # DRY_RUN: simulated holdings are marked to the latest price
     for t in session.scalars(select(Trade).where(Trade.status.in_(OPEN_TRADE_STATUSES))):
         sym = t.symbol.upper()
         is_dry = any((o.status or "") == "dry_run" for o in t.orders)
         if is_dry and broker.dry_run:
             qty = remaining_qty(t)
             if qty > 0:
-                px = float(t.entry_price or 0)
+                entry = float(t.entry_price or 0)
+                try:
+                    px = broker.get_latest_price(sym) or entry
+                except BrokerError:
+                    px = entry
                 positions[sym] = Position(sym, qty, qty * px, px, sector_of(sym) if sector_of else None)
-                cash -= qty * px
+                cash -= qty * entry
+                sim_pnl += qty * (px - entry)
         elif sym not in positions:
             pending_syms.add(sym)
-    return PortfolioState(equity=acct.equity, cash=cash, positions=positions,
+    return PortfolioState(equity=acct.equity + sim_pnl, cash=cash, positions=positions,
                           pending_buy_notional=pending_notional, pending_buy_symbols=pending_syms)
 
 

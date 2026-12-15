@@ -44,6 +44,16 @@ class Rules(BaseModel):
     allowed_exchanges: list[str] = ["NYSE", "NASDAQ", "ARCA", "AMEX", "BATS"]
     allowed_asset_classes: list[str] = ["us_equity"]
     news_max_age_hours: float = Field(default=18, gt=0)  # older stories are never used for new trade ideas
+    # Added in step 5 (strategy / learning / cost control)
+    first_entry_et: str = "09:45"
+    trailing_stop_pct: float = Field(default=1.5, gt=0)
+    late_move_pct: float = Field(default=8, gt=0)       # already moved more than this since the news -> too late
+    trust_step: float = Field(default=0.05, gt=0, le=0.5)
+    trust_min: float = Field(default=0.2, ge=0, le=1)
+    trust_max: float = Field(default=0.95, ge=0, le=1)
+    outcome_band_pct: float = Field(default=0.5, ge=0)  # win/loss threshold vs SPY
+    max_llm_usd_per_day: float = Field(default=5.0, ge=0)
+    max_deep_calls_per_run: int = Field(default=12, ge=0)
 
     version: int = 0
 

@@ -20,9 +20,13 @@ class Settings(BaseSettings):
     ALPACA_SECRET_KEY: str = ""
     ALPACA_BASE_URL: str = PAPER_BASE_URL
 
+    LLM_PROVIDER: str = "gemini"  # gemini | anthropic
+    GEMINI_API_KEY: str = ""
+    GEMINI_API_KEY_2: str = ""  # spare keys: used automatically if a key is rejected or rate-limited
+    GEMINI_API_KEY_3: str = ""
     ANTHROPIC_API_KEY: str = ""
-    LLM_MODEL_FAST: str = "claude-haiku-5-5"
-    LLM_MODEL_DEEP: str = "claude-sonnet-5-5"
+    LLM_MODEL_FAST: str = "gemini-3.5-flash-lite"
+    LLM_MODEL_DEEP: str = "gemini-3.1-pro-preview"
 
     GMAIL_ADDRESS: str = ""
     GMAIL_APP_PASSWORD: str = ""
@@ -34,6 +38,7 @@ class Settings(BaseSettings):
     DASHBOARD_PUBLIC_URL: str = ""
 
     TRADING_ENABLED: bool = False
+    RUN_SCHEDULER: bool = False  # true in production: app/main.py starts the APScheduler jobs
     DRY_RUN: bool = True
 
     PILOT_START: date = date(2026, 12, 14)

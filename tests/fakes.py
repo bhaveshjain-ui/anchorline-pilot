@@ -124,5 +124,6 @@ class FakeData:
         sym = req.symbol_or_symbols
         px = self.prices.get(sym, 10.0)
         start = date(2026, 11, 1)
+        px = getattr(self, "bar_prices", {}).get(sym, px)
         bars = [NS(volume=self.daily_volume, close=px, timestamp=start + timedelta(days=i)) for i in range(30)]
         return NS(data={sym: bars})
