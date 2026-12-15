@@ -11,6 +11,8 @@ from apscheduler.triggers.date import DateTrigger
 from app.scheduler import jobs
 
 TZ = "America/New_York"
+IST = "Asia/Kolkata"
+REPORT_LATE_OK_S = 4 * 3600  # if the laptop slept through 19:00 IST, still send the report up to 4 h late
 WD = "mon-fri"
 T, A = jobs.TRADING_LOCK, jobs.AI_LOCK
 
@@ -39,6 +41,9 @@ def build_scheduler(startup_jobs: bool = True) -> BackgroundScheduler:
                    if trig == "ENTRIES" else CronTrigger(timezone=TZ, **trig))
         sched.add_job(jobs.safe_job, trigger, args=[job_id, fn, lock], id=job_id,
                       name=job_id, replace_existing=True)
+    sched.add_job(jobs.safe_job, CronTrigger(timezone=IST, hour=19, minute=0),
+                  args=["daily_report", jobs.daily_report, None], id="daily_report", name="daily_report",
+                  replace_existing=True, misfire_grace_time=REPORT_LATE_OK_S)
     if startup_jobs:  # after a (re)start: sync with Alpaca first, then fetch news
         soon = datetime.now(timezone.utc) + timedelta(seconds=5)
         sched.add_job(jobs.safe_job, DateTrigger(soon), args=["reconcile_startup", jobs.reconcile_job, T],

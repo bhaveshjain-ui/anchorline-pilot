@@ -189,3 +189,13 @@ def publish(session) -> None:
     """Push the dashboard page to the public Vercel site (only if PUBLISH_URL/PUBLISH_SIGNING_KEY are set)."""
     from app.reporting.publish import publish_dashboard
     publish_dashboard(session)
+
+
+def daily_report(session) -> None:
+    """19:00 IST email report to REPORT_TO (once per IST date; quiet days included)."""
+    from app.reporting.send_daily import send_daily_report
+    try:
+        broker = get_broker()
+    except Exception:  # noqa: BLE001 - the report still goes out without live prices
+        broker = None
+    send_daily_report(session, broker=broker)

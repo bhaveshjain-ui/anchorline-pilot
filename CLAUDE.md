@@ -55,8 +55,11 @@ app/
     orders.py      execute_buy / execute_sell / cancel_open_orders / build_portfolio_state
     reconcile.py   reconcile(): sync orders, fills, partial fills, positions with Alpaca (idempotent)
   learning/        trust.py: learn_from_closed_trades (vs SPY from equity snapshots; +-trust_step in [0.2,0.95])
-  email_io/        IMAP in / SMTP out, sender authentication
-  reporting/       19:00 IST daily report, alerts
+  email_io/        smtp.py: send_email (Gmail SMTP_SSL + App Password, fixed Message-ID -> sent once,
+                   every send in email_records + RunLog; bad login not retried). IMAP in: still to build
+  reporting/       daily.py build_report (last 24 h: bought / sold / earlier open trades, why, quiet-day reasons,
+                   trust updates, AI cost); send_daily.py (once per IST date, pilot start .. end+1 day);
+                   scheduler job "daily_report" 19:00 Asia/Kolkata, 4 h misfire grace; publish.py (Vercel mirror)
   dashboard/       simple.py: one-page live dashboard at / (portfolio, trades + reasons + links, logs);
                    Karthik / Family / Mr Anand views still to build
   scheduler/       jobs.py (safe_job + TRADING_LOCK / AI_LOCK, Alpaca-clock market_open, news, analysis,
@@ -131,6 +134,7 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
 .venv/Scripts/python scripts/analyze_now.py         # fetch + real AI analysis, top 5 ideas (no orders)
 .venv/Scripts/python scripts/run_scheduler.py       # run all trading jobs headless
 .venv/Scripts/python scripts/preflight.py --as-live # safety check, jobs + next run in IST (no orders)
+.venv/Scripts/python scripts/send_report.py         # preview today's email (logs/report_preview.*); --send sends now
 start.bat                                           # LIVE: scheduler + dashboard http://localhost:8000
 .venv/Scripts/python scripts/emergency_stop.py      # stop new buys (--cancel also cancels orders, --resume)
 ```
