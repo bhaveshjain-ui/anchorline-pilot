@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     AI_DAILY_BUDGET_USD: float = 3.0     # hard daily AI spend cap (the DB rule max_llm_usd_per_day also applies; lower wins)
     AI_CHEAP_MODE_AT_PCT: float = 80.0   # from this % of the budget on, only the cheap model is used
     PUBLISH_URL: str = ""      # public read-only dashboard on Vercel (e.g. https://anchorline-pilot-two.vercel.app)
-    PUBLISH_SECRET: str = ""   # shared secret for its /api/publish endpoint
+    PUBLISH_SIGNING_KEY: str = ""  # Ed25519 private key (base64); only its PUBLIC key is on Vercel
     RUN_SCHEDULER: bool = False  # true in production: app/main.py starts the APScheduler jobs
     DRY_RUN: bool = True
 

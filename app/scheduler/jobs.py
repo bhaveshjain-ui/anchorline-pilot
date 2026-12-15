@@ -186,6 +186,6 @@ def calendar_check(session) -> None:
 
 
 def publish(session) -> None:
-    """Push the dashboard page to the public Vercel site (only if PUBLISH_URL/PUBLISH_SECRET are set)."""
+    """Push the dashboard page to the public Vercel site (only if PUBLISH_URL/PUBLISH_SIGNING_KEY are set)."""
     from app.reporting.publish import publish_dashboard
     publish_dashboard(session)
