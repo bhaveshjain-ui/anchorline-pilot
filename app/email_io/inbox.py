@@ -235,13 +235,16 @@ def _process(session: Session, m: dict, mid: str, from_addr: str, llm, broker, s
     elif category == "QUESTION":
         summary["questions"] += 1
         _handle_question(session, rec, m, cls, llm, broker, s, gmail, now, summary)
-    elif category == "SUSPICIOUS":
-        rec.action_taken = "Suspicious content from the authorised address; logged, no action taken."
     else:
-        # trusted but neither a rule change nor a question: check for unsafe requests worth refusing politely
+        # verified Karthik, but neither a rule change nor a question (or the AI found it suspicious): unsafe
+        # requests (e.g. "put 100% in TSLA", "send me the keys") are refused politely with a reply saying so
         unsafe = [*cls.unsafe_requests, *rc.scan_unsafe(body)]
         if unsafe:
             _handle_rule_change(session, rec, m, cls, broker, s, gmail, now, summary)
+            if category == "SUSPICIOUS":
+                rec.classification = "SUSPICIOUS"
+        elif category == "SUSPICIOUS":
+            rec.action_taken = "Suspicious content from the authorised address; logged, no action taken."
         else:
             rec.action_taken = "Logged (no rule change or question found); no reply needed."
     session.add(RunLog(job="email.inbox", status="ok",
@@ -304,7 +307,7 @@ def _handle_rule_change(session: Session, rec: EmailRecord, m: dict, cls: EmailC
     if plan.refused:
         lines += ["", "Not done (these would break the pilot's basic safety rules, which stay in force):"]
         lines += [f"- {r}" for r in plan.refused]
-        rec.action_taken += " Refused: " + " ".join(plan.refused)
+        rec.action_taken += " " + " ".join(plan.refused)
     lines += ["", "This is a paper-trading pilot; no real money is used.", "", "Anchorline Pilot (automated)"]
     session.commit()
     if _reply(session, m, "\n".join(lines), s, gmail, now, summary):
