@@ -207,7 +207,7 @@ def test_ticker_tape_shows_todays_change_with_green_and_red_arrows(full):
     items = {t["sym"]: t for t in views.ticker_items(full, views.portfolio(full, b))}
     assert round(items["PORTFOLIO"]["pct"], 2) == 1.0
     assert round(items["ACME"]["pct"], 2) == 10.0 and round(items["BETA"]["pct"], 2) == -10.0
-    assert round(items["S&P 500 (SPY)"]["pct"], 4) == round((694 / 700 - 1) * 100, 4)   # latest 694 vs yesterday 700
+    assert items["S&P 500 (SPY)"]["pct"] == round((694 / 700 - 1) * 100, 2)   # latest 694 vs yesterday 700
     pages = [views.render_index(full, b, now=NOW), views.render_karthik(full, b, now=NOW),
              views.render_anand(full, b, now=NOW), views.render_family(full, 1, b, now=NOW)]
     for html in pages:
@@ -226,7 +226,21 @@ def test_ticker_hidden_without_live_prices(full):
 def test_home_explains_purpose_with_limits_from_active_rules(full):
     """Home opens with the purpose (every trade from a news story) and shows limits read from the active rules."""
     html = views.render_index(full, None, now=NOW)
-    assert "Every trade starts with a news story." in html and "no real money at risk" in html
+    assert "Every trade starts with a <span class=\"grad\">news story</span>." in html and "no real money at risk" in html
     rules = views.get_active_rules(full)
     assert f'At most {rules.max_position_pct:g}% of the money in one stock' in html      # 5 after Karthik's change
     assert f"within {rules.max_holding_trading_days} trading days" in html
+
+
+def test_home_shows_stats_sparkline_and_news_feed(full):
+    """Home: real counts, a portfolio sparkline, and the latest trades with their reason and news link."""
+    html = views.render_index(full, None, now=NOW)
+    assert 'class="spark"' in html and 'class="stats' in html and "Latest news we acted on" in html
+    assert "https://example.com/news/acme-wins-contract-123456" in html and "Read the story" in html
+    assert "Sold +6.00%" in html and "Sold -3.00%" in html and "Holding" in html
+
+
+def test_home_feed_escapes_untrusted_reason(full):
+    _trade(full, "EVIL", 5.0, reason="Big news " + EVIL + " and more facts here")
+    html = views.render_index(full, None, now=NOW)
+    assert EVIL not in html and "&lt;script&gt;" in html

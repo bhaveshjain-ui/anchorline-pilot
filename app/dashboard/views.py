@@ -22,8 +22,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import (CostLedger, EmailRecord, EquitySnapshot, Family, LearningLog, RuleSet, RunLog, Source,
-                        Trade)
+from app.models import (CostLedger, EmailRecord, EquitySnapshot, Family, LearningLog, NewsItem, RuleSet, RunLog,
+                        Signal, Source, Trade)
 from app.rules import get_active_rules
 
 IST, ET, UTC = ZoneInfo("Asia/Kolkata"), ZoneInfo("America/New_York"), timezone.utc
@@ -34,8 +34,8 @@ LAYOUT = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta nam
 <meta http-equiv="refresh" content="60"><title>{{ title }} · Anchorline Pilot</title>
 <script>(function(){try{var t=localStorage.getItem('al-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
 <style>
-:root{--g:#00b386;--gd:#00916d;--r:#eb5b3c;--ink:#44475b;--ink2:#7c7e8c;--line:#e9e9eb;--bg:#f8f8f8;--card:#fff;--head:#1b1d2a;--hover:#fafafa;--avbg:#f0f1f6;--chipg:#e6f7f2;--chipr:#fdeeea;--shadow:rgba(0,0,0,.06);color-scheme:light}
-:root[data-theme=dark]{--g:#1fd09d;--gd:#3ddcac;--r:#ff7a5c;--ink:#c9cbd6;--ink2:#8d90a0;--line:#2b2e3b;--bg:#121318;--card:#1b1d26;--head:#f1f2f6;--hover:#222532;--avbg:#262a3a;--chipg:rgba(31,208,157,.14);--chipr:rgba(255,122,92,.14);--shadow:rgba(0,0,0,.4);color-scheme:dark}
+:root{--g:#00b386;--gd:#00916d;--r:#eb5b3c;--ink:#44475b;--ink2:#7c7e8c;--line:#e9e9eb;--bg:#f8f8f8;--card:#fff;--head:#1b1d2a;--hover:#fafafa;--avbg:#f0f1f6;--chipg:#e6f7f2;--chipr:#fdeeea;--shadow:rgba(0,0,0,.06);--glow1:rgba(0,179,134,.13);--glow2:rgba(83,103,255,.10);color-scheme:light}
+:root[data-theme=dark]{--g:#1fd09d;--gd:#3ddcac;--r:#ff7a5c;--ink:#c9cbd6;--ink2:#8d90a0;--line:#2b2e3b;--bg:#121318;--card:#1b1d26;--head:#f1f2f6;--hover:#222532;--avbg:#262a3a;--chipg:rgba(31,208,157,.14);--chipr:rgba(255,122,92,.14);--shadow:rgba(0,0,0,.4);--glow1:rgba(31,208,157,.12);--glow2:rgba(83,103,255,.14);color-scheme:dark}
 .theme{margin-left:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;width:36px;height:36px;cursor:pointer;font-size:16px;flex:none}.theme:hover{border-color:var(--g)}
 *{box-sizing:border-box}body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;margin:0;color:var(--ink);background:var(--bg);font-size:14px}
 a{color:var(--gd)}header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
@@ -85,7 +85,7 @@ footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color
 .tk .up{color:var(--g);font-weight:600}.tk .down{color:var(--r);font-weight:600}
 @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.ticker .track{animation:none}}
-.intro{padding:28px 0 8px;max-width:820px}.eyebrow{display:inline-block;font-size:12px;font-weight:600;color:var(--gd);background:var(--chipg);padding:5px 10px;border-radius:999px;margin-bottom:14px}h1.big{font-size:40px;line-height:1.15;letter-spacing:-.5px;margin:0 0 14px}.lead{font-size:17px;line-height:1.6;color:var(--ink);margin:0 0 10px}.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:22px 0 6px}.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;color:var(--ink2);font-size:13px;line-height:1.5}.step b{display:block;color:var(--head);font-size:15px;margin:10px 0 6px}.step .n{display:inline-flex;width:28px;height:28px;border-radius:8px;align-items:center;justify-content:center;background:var(--chipg);color:var(--gd);font-weight:700}@media(max-width:640px){h1.big{font-size:28px}.lead{font-size:15px}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--gd);background:var(--chipg);padding:6px 12px;border-radius:999px;margin-bottom:18px}.pulse{width:8px;height:8px;border-radius:50%;background:var(--g);box-shadow:0 0 0 0 rgba(0,179,134,.6);animation:pulse 2s infinite}@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(0,179,134,0)}100%{box-shadow:0 0 0 0 rgba(0,179,134,0)}}.hero2{position:relative;display:grid;grid-template-columns:1.25fr .9fr;gap:40px;align-items:center;padding:36px 0 18px}.hero2:before{content:'';position:absolute;inset:-40px -200px auto -200px;height:460px;z-index:-1;pointer-events:none;background:radial-gradient(600px 260px at 20% 20%,var(--glow1),transparent 70%),radial-gradient(500px 260px at 85% 40%,var(--glow2),transparent 70%)}h1.big{font-size:48px;line-height:1.08;letter-spacing:-1px;margin:0 0 18px;font-weight:700}.grad{background:linear-gradient(90deg,#00b386,#5367ff);-webkit-background-clip:text;background-clip:text;color:transparent}.lead{font-size:17px;line-height:1.65;color:var(--ink);margin:0 0 22px;max-width:640px}.cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}.btn{display:inline-flex;align-items:center;padding:12px 20px;border-radius:10px;font-weight:600;font-size:14px;text-decoration:none;transition:transform .15s,box-shadow .15s}.btn.primary{background:var(--g);color:#fff;box-shadow:0 6px 18px rgba(0,179,134,.28)}.btn.primary:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,179,134,.35)}.btn.ghost{border:1px solid var(--line);color:var(--head);background:var(--card)}.btn.ghost:hover{border-color:var(--g)}.live-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 20px 50px var(--shadow);color:var(--g)}.lc-top{display:flex;justify-content:space-between;align-items:center}.live-dot{font-size:11px;font-weight:700;color:var(--g);letter-spacing:.5px}.live-dot:before{content:'● ';animation:blink 1.6s infinite}@keyframes blink{50%{opacity:.3}}.lc-value{font-size:36px;font-weight:700;color:var(--head);margin:6px 0 10px;letter-spacing:-.5px}.lc-chips{display:flex;gap:8px;flex-wrap:wrap}.spark{width:100%;height:96px;margin:14px 0 6px;display:block}.lc-rows{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-top:1px solid var(--line);padding-top:14px}.lc-rows span{display:block;font-size:12px;color:var(--ink2)}.lc-rows b{color:var(--head);font-size:15px}.chip.hold{background:var(--avbg);color:#5367ff}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:26px 0 8px}.stats>div{background:var(--card);padding:20px 22px}.stats b{display:block;font-size:30px;font-weight:700;color:var(--head);letter-spacing:-.5px}.stats span{font-size:13px;color:var(--ink2)}.stats progress{margin-top:10px}h2.sec{font-size:22px;margin:44px 0 16px;letter-spacing:-.3px}.how{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;color:var(--ink2);font-size:13px;line-height:1.55;transition:transform .15s,box-shadow .15s}.step:hover,.story:hover,.links a:hover{transform:translateY(-3px);box-shadow:0 12px 28px var(--shadow)}.step b{display:block;color:var(--head);font-size:16px;margin:12px 0 6px}.step .n{display:inline-flex;width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;background:var(--chipg);font-size:20px}.feed{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.story{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;transition:transform .15s,box-shadow .15s}.story-top{display:flex;align-items:center;gap:10px}.story-top .chip{margin-left:auto}.story-top b{color:var(--head)}.story h3{margin:0;font-size:15px;line-height:1.4;color:var(--head);font-weight:600}.story p{margin:0;font-size:13px;line-height:1.55;color:var(--ink2);flex:1}.read{font-size:13px;font-weight:600;text-decoration:none;color:var(--gd)}.read:hover{text-decoration:underline}.links a{transition:transform .15s,box-shadow .15s}html,body{overflow-x:clip}main{overflow-x:clip}.fade{animation:fadeUp .6s ease both}.stats.fade{animation-delay:.1s}.how.fade{animation-delay:.2s}@keyframes fadeUp{from{transform:translateY(10px)}to{transform:none}}@media(max-width:980px){.hero2{grid-template-columns:1fr}.how,.feed{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:640px){h1.big{font-size:32px}.lead{font-size:15px}.how,.feed{grid-template-columns:1fr}.lc-value{font-size:30px}.stats b{font-size:24px}}@media(prefers-reduced-motion:reduce){.fade,.pulse,.live-dot:before{animation:none}.step,.story,.btn{transition:none}}
 </style></head><body>
 <header><div class="bar"><a class="brand" href="/"><span class="logo"></span>Anchorline</a>
 <nav><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
@@ -167,13 +167,13 @@ def portfolio(session: Session, broker=None) -> dict:
         upnl = (px - entry) * qty if (px is not None and entry) else None
         upct = (px / entry - 1) * 100 if (px is not None and entry) else None
         prev = prev_close.get(t.symbol.upper())
-        day_pct = (px / prev - 1) * 100 if (px is not None and prev) else None
+        day_pct = round((px / prev - 1) * 100, 2) + 0.0 if (px is not None and prev) else None
         positions.append(dict(symbol=t.symbol, qty=qty, entry=entry, price=px, value=(px or 0) * qty, day_pct=day_pct,
                               upnl=upnl, upct=upct, deadline=t.deadline_date, priced=t.symbol.upper() in prices))
     completed = session.scalar(select(func.count()).select_from(Trade).where(Trade.status == "closed")) or 0
     return dict(equity=equity, cash=cash, start=start, pnl=equity - start,
-                pnl_pct=(equity / start - 1) * 100 if start else 0.0, where=where, positions=positions,
-                day_pct=(equity / float(last_equity) - 1) * 100 if last_equity else None,
+                pnl_pct=round((equity / start - 1) * 100, 2) + 0.0 if start else 0.0, where=where, positions=positions,
+                day_pct=round((equity / float(last_equity) - 1) * 100, 2) + 0.0 if last_equity else None,
                 completed=completed, open_n=len(open_trades), target=rules.min_completed_trades_target or TARGET,
                 rules=rules)
 
@@ -211,7 +211,7 @@ def _spy_day(session: Session) -> Optional[tuple]:
                            .order_by(EquitySnapshot.ts.desc()).limit(1)).first()
     if prev is None or not float(prev.spy_price):
         return None
-    return float(last.spy_price), (float(last.spy_price) / float(prev.spy_price) - 1) * 100
+    return float(last.spy_price), round((float(last.spy_price) / float(prev.spy_price) - 1) * 100, 2) + 0.0
 
 
 def _page(title: str, nav: str, body: str, public: bool, now: Optional[datetime],
@@ -239,34 +239,100 @@ INDEX = """{% macro tiles(positions) %}<div class="tiles">{% for x in positions 
 {% if x.upct is not none %}<span class="chip {{ '' if x.upct >= 0 else 'neg' }}">{{ "%+.2f"|format(x.upct) }}%</span>
 <span class="small {{ 'pos' if (x.upnl or 0) >= 0 else 'neg' }}">{{ x.upnl|signed }}</span>{% endif %}
 </div>{% else %}<p class="muted">No stocks held right now (all in cash).</p>{% endfor %}</div>{% endmacro %}
-<section class="intro"><span class="eyebrow">Anchorline Capital · news-driven trading pilot</span>
-<h1 class="big">Every trade starts with a news story.</h1>
+<section class="hero2 fade">
+<div class="hero-copy">
+<span class="eyebrow"><span class="pulse"></span>Live paper-trading pilot · Anchorline Capital</span>
+<h1 class="big">Every trade starts with a <span class="grad">news story</span>.</h1>
 <p class="lead">Our system reads company news and official filings as they come out, buys only when a specific
 event gives a clear, checkable reason, and sells within days. No hunches, no tips, no hype: each position links to
 the story behind it and explains why we bought it, in plain words.</p>
-<p class="muted small">Paper trading pilot · $100,000 pretend money in an Alpaca paper account · 14–18 Dec 2026 · no real money at risk</p></section>
-<div class="how">
-<div class="step"><span class="n">1</span><b>News first</b>Every buy comes from one real news event or filing, with the link and a written reason you can check.</div>
-<div class="step"><span class="n">2</span><b>In and out in {{ p.rules.max_holding_trading_days }} days</b>We trade the reaction to the news, so every stock is sold within {{ p.rules.max_holding_trading_days }} trading days.</div>
-<div class="step"><span class="n">3</span><b>Safety before profit</b>At most {{ "%g"|format(p.rules.max_position_pct) }}% of the money in one stock, cash only: no borrowing, no short selling, no options.</div>
-<div class="step"><span class="n">4</span><b>Learns who to trust</b>After each sale we check how the news source did and trust good sources more, weak ones less.</div></div>
-<h2>Where we stand</h2>
-<div class="cards"><div class="card">Portfolio value<b>{{ p.equity|money }}</b></div>
-<div class="card">Change since start<b class="{{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ p.pnl|signed }} ({{ "%+.2f"|format(p.pnl_pct) }}%)</b></div>
-<div class="card">Completed trades<b>{{ p.completed }} / {{ p.target }}</b><span class="muted">{{ p.open_n }} open now</span></div></div>
-<div class="card" style="margin-top:-2px"><span>Progress to {{ p.target }} completed round trips</span>
-<progress value="{{ p.completed }}" max="{{ p.target }}"></progress></div>
-<h2>Stocks we hold now</h2>{{ tiles(p.positions) }}
-<h2>Choose a view</h2>
+<div class="cta"><a class="btn primary" href="/karthik">See every trade and why →</a>
+<a class="btn ghost" href="/family/1">View a family's share</a></div>
+<p class="muted small">$100,000 pretend money in an Alpaca paper account · 14–18 Dec 2026 · no real money at risk</p>
+</div>
+<div class="live-card">
+<div class="lc-top"><span class="muted small">Portfolio value</span><span class="live-dot">LIVE</span></div>
+<div class="lc-value">{{ p.equity|money }}</div>
+<div class="lc-chips"><span class="chip {{ '' if p.pnl >= 0 else 'neg' }}">{{ '▲' if p.pnl >= 0 else '▼' }} {{ "%+.2f"|format(p.pnl_pct) }}% since start</span>
+{% if p.day_pct is not none %}<span class="chip {{ '' if p.day_pct >= 0 else 'neg' }}">{{ "%+.2f"|format(p.day_pct) }}% today</span>{% endif %}</div>
+{% if spark %}<svg class="spark" viewBox="0 0 300 90" preserveAspectRatio="none" aria-label="Portfolio value over the pilot">
+<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+<path d="{{ spark.area }}" fill="url(#sg)"/><path d="{{ spark.line }}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>{% endif %}
+<div class="lc-rows"><div><span>Cash</span><b>{{ p.cash|money }}</b></div>
+<div><span>Invested</span><b>{{ (p.equity - p.cash)|money }}</b></div>
+<div><span>Stocks held</span><b>{{ p.open_n }}</b></div></div>
+</div></section>
+<section class="stats fade">
+<div><b>{{ "{:,}".format(stats.news) }}</b><span>news stories and filings read</span></div>
+<div><b>{{ "{:,}".format(stats.ideas) }}</b><span>ideas checked by the AI</span></div>
+<div><b>{{ stats.trades }}</b><span>trades placed, each with a reason</span></div>
+<div><b>{{ p.completed }} / {{ p.target }}</b><span>round trips completed</span><progress value="{{ p.completed }}" max="{{ p.target }}"></progress></div>
+</section>
+<h2 class="sec">How it works</h2>
+<div class="how fade">
+<div class="step"><span class="n">📰</span><b>News first</b>Every buy comes from one real news event or filing, with the link and a written reason you can check.</div>
+<div class="step"><span class="n">⏱</span><b>In and out in {{ p.rules.max_holding_trading_days }} days</b>We trade the reaction to the news, so every stock is sold within {{ p.rules.max_holding_trading_days }} trading days.</div>
+<div class="step"><span class="n">🛡</span><b>Safety before profit</b>At most {{ "%g"|format(p.rules.max_position_pct) }}% of the money in one stock, cash only: no borrowing, no short selling, no options.</div>
+<div class="step"><span class="n">🧠</span><b>Learns who to trust</b>After each sale we check how the news source did and trust good sources more, weak ones less.</div></div>
+<h2 class="sec">Latest news we acted on</h2>
+<div class="feed">{% for t in feed %}<article class="story">
+<div class="story-top"><div class="av">{{ t.symbol[:2] }}</div><div><b>{{ t.symbol }}</b><div class="muted small">{{ t.when }} · {{ t.source }}</div></div>
+<span class="chip {{ t.chip_cls }}">{{ t.chip }}</span></div>
+{% if t.headline %}<h3>{{ t.headline }}</h3>{% endif %}
+<p>{{ t.reason }}</p>
+<a class="read" href="{{ t.url }}" target="_blank" rel="noopener">Read the story ↗</a></article>
+{% else %}<p class="muted">No trades yet: the system is waiting for news worth acting on.</p>{% endfor %}</div>
+<h2 class="sec">Stocks we hold now</h2>{{ tiles(p.positions) }}
+<h2 class="sec">Choose a view</h2>
 <div class="links"><a href="/karthik">Karthik view<span class="muted">every trade, reasons, links, costs, emails</span></a>
 <a href="/family/1">Family view<span class="muted">one family's share (Family 1 example)</span></a>
 <a href="/anand">Mr Anand view<span class="muted">one-page summary</span></a></div>
-<h2>All 14 families</h2><p class="fam">{% for f in fams %}<a href="/family/{{ loop.index }}">{{ f.name }}</a> {% endfor %}</p>"""
+<h2 class="sec">All 14 families</h2><p class="fam">{% for f in fams %}<a href="/family/{{ loop.index }}">{{ f.name }}</a> {% endfor %}</p>"""
+
+
+def _spark(session: Session) -> Optional[dict]:
+    """Small inline SVG line of portfolio value over the pilot (no chart library needed)."""
+    vals = [float(v) for v in session.scalars(select(EquitySnapshot.equity).order_by(EquitySnapshot.ts))]
+    if len(vals) < 2:
+        return None
+    step = max(1, len(vals) // 80)
+    vals = vals[::step] + ([vals[-1]] if (len(vals) - 1) % step else [])
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1.0
+    pts = [(i * 300 / (len(vals) - 1), 82 - (v - lo) / span * 72) for i, v in enumerate(vals)]
+    line = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    return dict(line=line, area=f"{line} L300,90 L0,90 Z")
+
+
+def _feed(session: Session, limit: int = 6) -> list[dict]:
+    """The most recent trades with the news headline, our reason, source and outcome."""
+    rows = []
+    trades = session.scalars(select(Trade).where(Trade.status.in_(("open", "closed")))
+                             .order_by(Trade.entry_time.desc(), Trade.id.desc()).limit(limit))
+    for t in trades:
+        sig = session.get(Signal, t.signal_id) if t.signal_id else None
+        headline = sig.news_item.headline if (sig is not None and sig.news_item is not None) else None
+        src = session.get(Source, t.source_id) if t.source_id else None
+        if t.status == "closed" and t.realized_pnl_pct is not None:
+            chip, cls = f"Sold {t.realized_pnl_pct:+.2f}%", "" if t.realized_pnl_pct >= 0 else "neg"
+        else:
+            chip, cls = "Holding", "hold"
+        reason = (t.reason_text or "").strip()
+        rows.append(dict(symbol=t.symbol, headline=(headline or "")[:140] or None,
+                         reason=reason if len(reason) <= 220 else reason[:217].rsplit(" ", 1)[0] + "…",
+                         url=t.news_url, source=src.name if src else "news", chip=chip, chip_cls=cls,
+                         when=_ist(t.entry_time, "%a %d %b, %H:%M IST") if t.entry_time else ""))
+    return rows
 
 
 def render_index(session: Session, broker=None, public: bool = False, now: Optional[datetime] = None) -> str:
     p = portfolio(session, broker)
-    body = _env.from_string(INDEX).render(p=p, fams=families(session))
+    stats = dict(news=session.scalar(select(func.count()).select_from(NewsItem)) or 0,
+                 ideas=session.scalar(select(func.count()).select_from(Signal)) or 0,
+                 trades=session.scalar(select(func.count()).select_from(Trade)
+                                       .where(Trade.status.in_(("open", "closed")))) or 0)
+    body = _env.from_string(INDEX).render(p=p, fams=families(session), stats=stats, spark=_spark(session),
+                                          feed=_feed(session))
     return _page("Home", "index", body, public, now, ticker_items(session, p))
 
 
