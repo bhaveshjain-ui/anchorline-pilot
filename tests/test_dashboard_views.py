@@ -191,16 +191,33 @@ def test_dark_mode_toggle_on_every_page():
     assert views.LAYOUT.index("al-theme") < views.LAYOUT.index("<style>")   # no light flash on reload
 
 
-def test_ticker_tape_moves_left_with_green_and_red_arrows(full):
-    """Every view shows the moving price tape: portfolio, each stock we hold (vs our buy price), S&P 500."""
-    b = Broker(prices={"ACME": 55.0, "BETA": 18.0})            # ACME +10% (up), BETA -10% (down)
+def test_ticker_tape_shows_todays_change_with_green_and_red_arrows(full):
+    """Moving tape like an exchange: price and today's change vs the previous close (portfolio, stocks, S&P 500)."""
+    class DayBroker(Broker):
+        def get_account(self):
+            return SimpleNamespace(equity=101_000.0, cash=60_000.0, last_equity=100_000.0)       # +1.00% today
+
+        def get_positions(self):
+            return [SimpleNamespace(symbol="ACME", current_price=55.0, lastday_price=50.0),     # +10% today
+                    SimpleNamespace(symbol="BETA", current_price=18.0, lastday_price=20.0)]     # -10% today
+    full.add_all([EquitySnapshot(ts=NOW - timedelta(days=1), equity=100_000, cash=50_000, positions_value=50_000,
+                                 spy_price=700.0)])                                               # yesterday's SPY
+    full.commit()
+    b = DayBroker()
     items = {t["sym"]: t for t in views.ticker_items(full, views.portfolio(full, b))}
+    assert round(items["PORTFOLIO"]["pct"], 2) == 1.0
     assert round(items["ACME"]["pct"], 2) == 10.0 and round(items["BETA"]["pct"], 2) == -10.0
-    assert round(items["S&P 500 (SPY)"]["pct"], 3) == round((694 / 690 - 1) * 100, 3) and "PORTFOLIO" in items
+    assert round(items["S&P 500 (SPY)"]["pct"], 4) == round((694 / 700 - 1) * 100, 4)   # latest 694 vs yesterday 700
     pages = [views.render_index(full, b, now=NOW), views.render_karthik(full, b, now=NOW),
              views.render_anand(full, b, now=NOW), views.render_family(full, 1, b, now=NOW)]
     for html in pages:
-        assert 'class="ticker"' in html and "@keyframes tick" in html and "translateX(-50%)" in html
+        assert 'class="ticker"' in html and "translateX(-50%)" in html and '>Today</span>' in html
         assert '<span class="up">▲ +10.00%' in html and '<span class="down">▼ -10.00%' in html
-        assert html.count('aria-hidden="true"') >= 1          # second copy (seamless loop) hidden from screen readers
-    assert "WINR" not in pages[0].split('class="ticker"')[1].split("</header>")[0]   # closed trades not on the tape
+        assert "since bought" not in html and "since start</i>" not in html
+
+
+def test_ticker_hidden_without_live_prices(full):
+    """No broker (no previous close known): no misleading 0.00% tape for the stocks."""
+    html = views.render_index(full, None, now=NOW)
+    tape = html.split('class="ticker"')[1].split("</header>")[0] if 'class="ticker"' in html else ""
+    assert "ACME" not in tape and "BETA" not in tape

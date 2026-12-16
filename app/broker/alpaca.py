@@ -98,12 +98,14 @@ class AlpacaBroker:
         a = self._call("get_account", self.trading.get_account)
         return AccountInfo(equity=float(a.equity), cash=float(a.cash), status=_s(a.status),
                            trading_blocked=bool(a.trading_blocked), account_blocked=bool(a.account_blocked),
-                           account_number=str(getattr(a, "account_number", "")))
+                           account_number=str(getattr(a, "account_number", "")),
+                           last_equity=_f(getattr(a, "last_equity", None)))
 
     def get_positions(self) -> list[BrokerPosition]:
         rows = self._call("get_all_positions", self.trading.get_all_positions)
         return [BrokerPosition(symbol=str(p.symbol).upper(), qty=float(p.qty), market_value=float(p.market_value),
-                               current_price=float(p.current_price), avg_entry_price=float(p.avg_entry_price))
+                               current_price=float(p.current_price), avg_entry_price=float(p.avg_entry_price),
+                               lastday_price=_f(getattr(p, "lastday_price", None)))
                 for p in rows]
 
     def get_open_orders(self) -> list[BrokerOrder]:

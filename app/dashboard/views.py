@@ -77,9 +77,10 @@ tbody tr:hover td{background:var(--hover)}
 progress{width:100%;height:8px;accent-color:var(--g)}
 footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color:var(--ink2)}
 @media(max-width:640px){.bar{gap:6px;padding:0 10px}.brand{font-size:0;gap:0}.logo{width:26px;height:26px}nav{gap:0;overflow-x:auto;min-width:0;flex:1}nav a{padding:0 7px;font-size:13px;white-space:nowrap}.tag{display:none}.theme{margin-left:4px;width:32px;height:32px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:12px;min-width:0}.card b{font-size:17px;overflow-wrap:anywhere}main{padding:16px 12px}.hero .v{font-size:28px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-.ticker{overflow:hidden;border-top:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:13px}
+.ticker{position:relative;overflow:hidden;border-top:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:13px}
 .ticker .track{display:inline-flex;animation:tick var(--tick-s,40s) linear infinite}.ticker:hover .track{animation-play-state:paused}
 .ticker .run{display:inline-flex}.tk{display:inline-flex;align-items:center;gap:6px;padding:8px 22px;border-right:1px solid var(--line);color:var(--ink)}
+.tlabel{position:absolute;left:0;top:0;bottom:0;z-index:1;display:flex;align-items:center;padding:0 12px;background:var(--card);border-right:1px solid var(--line);font-weight:600;font-size:12px;color:var(--ink2)}
 .tk b{color:var(--head);font-weight:600}.tk i{font-style:normal;font-size:11px;color:var(--ink2)}
 .tk .up{color:var(--g);font-weight:600}.tk .down{color:var(--r);font-weight:600}
 @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -89,9 +90,9 @@ footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color
 <nav><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
 <a href="/family/1" class="{{ 'on' if nav=='family' }}">Family</a><a href="/anand" class="{{ 'on' if nav=='anand' }}">Mr Anand</a></nav>
 <span class="tag">Paper trading only · pretend money</span><button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode" title="Light / dark mode">◐</button></div>
-{% if ticker %}<div class="ticker" role="marquee" aria-label="Live prices: our stocks, the portfolio and the S&amp;P 500"><div class="track">
+{% if ticker %}<div class="ticker" role="marquee" aria-label="Today's change: our stocks, the portfolio and the S&amp;P 500"><span class="tlabel">Today</span><div class="track">
 {% for copy in [1, 2] %}<div class="run"{% if copy == 2 %} aria-hidden="true"{% endif %}>{% for t in ticker %}<span class="tk"><b>{{ t.sym }}</b> {{ t.price|money }}
-<span class="{{ 'up' if t.pct >= 0 else 'down' }}">{{ '▲' if t.pct >= 0 else '▼' }} {{ '%+.2f'|format(t.pct) }}%</span><i>{{ t.note }}</i></span>{% endfor %}</div>{% endfor %}
+<span class="{{ 'up' if t.pct >= 0 else 'down' }}">{{ '▲' if t.pct >= 0 else '▼' }} {{ '%+.2f'|format(t.pct) }}%</span></span>{% endfor %}</div>{% endfor %}
 </div></div>{% endif %}</header>
 <main>{{ body }}</main>
 <footer>Updated {{ now_ist }} IST / {{ now_et }} ET · {{ mode }} ·
@@ -133,16 +134,21 @@ def portfolio(session: Session, broker=None) -> dict:
     equity = cash = None
     where = "start"
     prices: dict[str, float] = {}
+    prev_close: dict[str, float] = {}
+    last_equity = None
     if broker is not None:
         try:
             a = broker.get_account()
             equity, cash, where = float(a.equity), float(a.cash), "live"
+            last_equity = getattr(a, "last_equity", None)
         except Exception:  # noqa: BLE001 - dashboard must render without the broker
             pass
         try:
             for p in broker.get_positions():
                 if p.current_price:
                     prices[p.symbol.upper()] = float(p.current_price)
+                if getattr(p, "lastday_price", None):
+                    prev_close[p.symbol.upper()] = float(p.lastday_price)
         except Exception:  # noqa: BLE001
             pass
     if equity is None:
@@ -159,11 +165,14 @@ def portfolio(session: Session, broker=None) -> dict:
         qty = float(t.qty or 0)
         upnl = (px - entry) * qty if (px is not None and entry) else None
         upct = (px / entry - 1) * 100 if (px is not None and entry) else None
-        positions.append(dict(symbol=t.symbol, qty=qty, entry=entry, price=px, value=(px or 0) * qty,
+        prev = prev_close.get(t.symbol.upper())
+        day_pct = (px / prev - 1) * 100 if (px is not None and prev) else None
+        positions.append(dict(symbol=t.symbol, qty=qty, entry=entry, price=px, value=(px or 0) * qty, day_pct=day_pct,
                               upnl=upnl, upct=upct, deadline=t.deadline_date, priced=t.symbol.upper() in prices))
     completed = session.scalar(select(func.count()).select_from(Trade).where(Trade.status == "closed")) or 0
     return dict(equity=equity, cash=cash, start=start, pnl=equity - start,
                 pnl_pct=(equity / start - 1) * 100 if start else 0.0, where=where, positions=positions,
+                day_pct=(equity / float(last_equity) - 1) * 100 if last_equity else None,
                 completed=completed, open_n=len(open_trades), target=rules.min_completed_trades_target or TARGET,
                 rules=rules)
 
@@ -175,19 +184,33 @@ def _mode() -> str:
 
 
 def ticker_items(session: Session, p: dict) -> list[dict]:
-    """Items for the moving ticker tape: portfolio, every stock we hold (change since we bought it), S&P 500."""
-    items = [dict(sym="PORTFOLIO", price=p["equity"], pct=p["pnl_pct"], note="since start")]
+    """Moving ticker tape, like an exchange: price and today's change (vs the previous market close)."""
+    items = []
+    if p.get("day_pct") is not None:
+        items.append(dict(sym="PORTFOLIO", price=p["equity"], pct=p["day_pct"]))
     for x in p["positions"]:
-        if x["price"] is not None and x["upct"] is not None:
-            items.append(dict(sym=x["symbol"], price=x["price"], pct=x["upct"], note="since bought"))
-    first = session.scalars(select(EquitySnapshot).where(EquitySnapshot.spy_price.is_not(None))
-                            .order_by(EquitySnapshot.ts).limit(1)).first()
+        if x["price"] is not None and x.get("day_pct") is not None:
+            items.append(dict(sym=x["symbol"], price=x["price"], pct=x["day_pct"]))
+    spy = _spy_day(session)
+    if spy:
+        items.append(dict(sym="S&P 500 (SPY)", price=spy[0], pct=spy[1]))
+    return items
+
+
+def _spy_day(session: Session) -> Optional[tuple]:
+    """Latest SPY price and its change vs the last snapshot of the previous US trading day."""
     last = session.scalars(select(EquitySnapshot).where(EquitySnapshot.spy_price.is_not(None))
                            .order_by(EquitySnapshot.ts.desc()).limit(1)).first()
-    if first is not None and last is not None and float(first.spy_price):
-        items.append(dict(sym="S&P 500 (SPY)", price=float(last.spy_price),
-                          pct=(float(last.spy_price) / float(first.spy_price) - 1) * 100, note="since start"))
-    return items
+    if last is None:
+        return None
+    day = last.ts.astimezone(ET).date()
+    start_of_day = datetime(day.year, day.month, day.day, tzinfo=ET).astimezone(UTC)
+    prev = session.scalars(select(EquitySnapshot).where(EquitySnapshot.spy_price.is_not(None),
+                                                        EquitySnapshot.ts < start_of_day)
+                           .order_by(EquitySnapshot.ts.desc()).limit(1)).first()
+    if prev is None or not float(prev.spy_price):
+        return None
+    return float(last.spy_price), (float(last.spy_price) / float(prev.spy_price) - 1) * 100
 
 
 def _page(title: str, nav: str, body: str, public: bool, now: Optional[datetime],

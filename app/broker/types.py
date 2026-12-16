@@ -14,6 +14,7 @@ class AccountInfo:
     trading_blocked: bool
     account_blocked: bool
     account_number: str = ""
+    last_equity: Optional[float] = None    # equity at the previous market close (for the day change)
     # buying_power is deliberately NOT exposed: it includes margin and must never drive decisions.
 
 
@@ -24,6 +25,7 @@ class BrokerPosition:
     market_value: float
     current_price: float
     avg_entry_price: float
+    lastday_price: Optional[float] = None  # previous close (for the day change)
 
 
 @dataclass
