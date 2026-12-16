@@ -122,7 +122,7 @@ def _log(job: str, status: str, msg: str) -> None:
 
 # ------------------------------------------------------------------ job bodies
 def news(session) -> None:
-    """Collect news from all sources (every 5 min, all the time)."""
+    """Collect news from all sources (every 45 min, all the time)."""
     global _tradable
     from app.news.fetchers import FetchContext, SecThrottle
     from app.news.ingest import ingest_all
@@ -285,7 +285,7 @@ def scheduler_alive(max_quiet_s: float = 600, grace_s: float = 300) -> bool:
 
 
 def keep_awake(session, http=None) -> None:
-    """Every 5 min: call our own PUBLIC address. Render's free plan stops a service after 15 min without
+    """Every 10 min: call our own PUBLIC address. Render's free plan stops a service after 15 min without
     outside visits (the scheduler would stop with it); this request goes out through Render's front door, so
     it counts as a visit. Render sets RENDER_EXTERNAL_URL itself; elsewhere (laptop, tests) this does nothing."""
     import os
@@ -300,7 +300,7 @@ def keep_awake(session, http=None) -> None:
 
 
 def inbox(session) -> None:
-    """Every 5 min: read unread Gmail, act on authenticated rule changes/questions, log the rest."""
+    """Every 45 min: read unread Gmail, act on authenticated rule changes/questions, log the rest."""
     s = get_settings()
     if not (s.INBOX_CHECK_ENABLED and (s.GMAIL_TOKEN_JSON or "").strip()):
         return

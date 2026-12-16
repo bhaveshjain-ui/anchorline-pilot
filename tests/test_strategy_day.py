@@ -609,3 +609,32 @@ def test_dashboard_shows_trades_links_and_logs(db):
     db.add(RunLog(job="x", status="error", message="<script>alert(1)</script>"))
     db.commit()
     assert "<script>alert(1)" not in render(db, None)  # escaped
+
+
+def test_frequent_jobs_run_every_45_minutes_and_must_sell_time_is_kept():
+    from datetime import timedelta
+    from app.scheduler.runner import build_scheduler
+    trig = {j.id: j.trigger for j in build_scheduler(startup_jobs=False).get_jobs()}
+
+    def runs(job, start, end):
+        out, t = [], start
+        while True:
+            t = trig[job].get_next_fire_time(None, t + timedelta(seconds=1) if out else t)
+            if t is None or t > end:
+                return out
+            out.append(t)
+
+    day0, day1 = et(TUE, 0, 0), et(TUE, 23, 59)
+    for job in ("news", "inbox"):  # all day: exactly 32 runs, 45 minutes apart
+        r = runs(job, day0, day1)
+        assert len(r) == 32 and all(b - a == timedelta(minutes=45) for a, b in zip(r, r[1:])), job
+    ex = [t.strftime("%H:%M") for t in runs("exits", day0, day1)]
+    assert ex == ["09:00", "09:45", "10:30", "11:15", "12:00", "12:45", "13:30", "14:15", "15:00", "15:45", "15:50"]
+    an = runs("analysis", day0, day1)
+    assert an[0] == et(TUE, 6, 3) and all(b - a == timedelta(minutes=45) for a, b in zip(an, an[1:]))
+    assert all(t.hour < 16 for t in an)
+    assert len(runs("snapshot_market", day0, day1)) < 12
+    ka = runs("keep_awake", day0, day1)  # Render sleeps after 15 min idle: must stay under that
+    assert all(b - a <= timedelta(minutes=10) for a, b in zip(ka, ka[1:]))
+    sat = et(date(2026, 12, 19), 0, 0)
+    assert runs("exits", sat, sat + timedelta(hours=23)) == []

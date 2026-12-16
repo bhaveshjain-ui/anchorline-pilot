@@ -57,7 +57,7 @@ app/
   learning/        trust.py: learn_from_closed_trades (vs SPY from equity snapshots; +-trust_step in [0.2,0.95])
   email_io/        Gmail API with OAuth (no password): gmail_api.py (send + read/mark scopes, token in GMAIL_TOKEN_JSON,
                    made by scripts/gmail_signin.py), smtp.py send_email (Gmail API if token, else SMTP; fixed Message-ID),
-                   inbox.py check_inbox every 5 min: only mail after INBOX_START_EPOCH; ONLY mail from AUTHORISED_SENDER
+                   inbox.py check_inbox every 45 min: only mail after INBOX_START_EPOCH; ONLY mail from AUTHORISED_SENDER
                    goes to the AI / is stored / shown (others: counted, no address or text kept, never answered);
                    rule change needs Gmail dmarc/dkim/spf pass -> new RuleSet + run_exits + reply; rule_change.py
   reporting/       daily.py build_report (last 24 h: bought / sold / earlier open trades, why, quiet-day reasons,
@@ -125,7 +125,7 @@ docs/BRIEF.md      the brief (source of truth)
   on Neon Postgres (DATABASE_URL; scripts/migrate_to_postgres.py copies/verifies). Secrets only in Render env
   (scripts/make_render_env.py writes git-ignored secrets/render.env to paste). One trading copy: lease SystemFlag
   trading_owner (app/watchdog.py; stale 180 s, released on shutdown, catch-up reconcile+exits on takeover).
-  keep_awake job visits RENDER_EXTERNAL_URL/health every 5 min (free plan sleeps after 15 min idle). /health -> 503
+  keep_awake job visits RENDER_EXTERNAL_URL/health every 10 min (free plan sleeps after 15 min idle). /health -> 503
   if the scheduler stalls. Every push to main redeploys. The laptop is retired: .env RUN_SCHEDULER=false and
   run_live.py refuses to start.
 - Old laptop run: `start.bat` -> scripts/run_live.py (paper guard, keep-awake incl. DISPLAY - this laptop uses Modern

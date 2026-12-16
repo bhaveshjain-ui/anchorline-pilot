@@ -1,4 +1,4 @@
-"""Inbox check (every 5 minutes): read unread Gmail, sort each email with the AI, act safely, log everything.
+"""Inbox check (every 45 minutes): read unread Gmail, sort each email with the AI, act safely, log everything.
 
 Trust: a RULE CHANGE / QUESTION is acted on only if the From address is AUTHORISED_SENDER *and* Gmail's own
 (mx.google.com) Authentication-Results header shows DMARC pass, or DKIM / SPF pass for the sender's domain.
