@@ -55,13 +55,16 @@ app/
     orders.py      execute_buy / execute_sell / cancel_open_orders / build_portfolio_state
     reconcile.py   reconcile(): sync orders, fills, partial fills, positions with Alpaca (idempotent)
   learning/        trust.py: learn_from_closed_trades (vs SPY from equity snapshots; +-trust_step in [0.2,0.95])
-  email_io/        smtp.py: send_email (Gmail SMTP_SSL + App Password, fixed Message-ID -> sent once,
-                   every send in email_records + RunLog; bad login not retried). IMAP in: still to build
+  email_io/        Gmail API with OAuth (no password): gmail_api.py (send + read/mark scopes, token in GMAIL_TOKEN_JSON,
+                   made by scripts/gmail_signin.py), smtp.py send_email (Gmail API if token, else SMTP; fixed Message-ID),
+                   inbox.py check_inbox every 5 min: only mail after INBOX_START_EPOCH; ONLY mail from AUTHORISED_SENDER
+                   goes to the AI / is stored / shown (others: counted, no address or text kept, never answered);
+                   rule change needs Gmail dmarc/dkim/spf pass -> new RuleSet + run_exits + reply; rule_change.py
   reporting/       daily.py build_report (last 24 h: bought / sold / earlier open trades, why, quiet-day reasons,
                    trust updates, AI cost); send_daily.py (once per IST date, pilot start .. end+1 day);
                    scheduler job "daily_report" 19:00 Asia/Kolkata, 4 h misfire grace; publish.py (Vercel mirror)
-  dashboard/       simple.py: one-page live dashboard at / (portfolio, trades + reasons + links, logs);
-                   Karthik / Family / Mr Anand views still to build
+  dashboard/       views.py + routes.py: /, /karthik, /family/<1-14>, /anand (card style, holdings tiles);
+                   publish.py signs and posts all 17 pages to the Vercel mirror every 2 min
   scheduler/       jobs.py (safe_job + TRADING_LOCK / AI_LOCK, Alpaca-clock market_open, news, analysis,
                    entries, exits, final_selloff, eod_cancel, reconcile, snapshots) + runner.py (cron, ET)
 deploy/vercel/     public read-only dashboard (FastAPI on Vercel, project anchorline-pilot ->
@@ -118,7 +121,14 @@ docs/BRIEF.md      the brief (source of truth)
 - DRY_RUN holdings are marked to the latest price in build_portfolio_state (equity includes simulated P&L).
 - AI budget: AI_DAILY_BUDGET_USD (env) and rule max_llm_usd_per_day, lower wins (engine.daily_budget). From
   AI_CHEAP_MODE_AT_PCT only the fast model is used; at 100% analysis stops (UTC day). Exits never depend on AI.
-- Live run: `start.bat` -> scripts/run_live.py (paper guard, keep-awake incl. DISPLAY - this laptop uses Modern
+- CLOUD (since 16 Dec 2026): ONE Render free web service (render.yaml, Docker, Ohio) runs dashboard + scheduler
+  on Neon Postgres (DATABASE_URL; scripts/migrate_to_postgres.py copies/verifies). Secrets only in Render env
+  (scripts/make_render_env.py writes git-ignored secrets/render.env to paste). One trading copy: lease SystemFlag
+  trading_owner (app/watchdog.py; stale 180 s, released on shutdown, catch-up reconcile+exits on takeover).
+  keep_awake job visits RENDER_EXTERNAL_URL/health every 5 min (free plan sleeps after 15 min idle). /health -> 503
+  if the scheduler stalls. Every push to main redeploys. The laptop is retired: .env RUN_SCHEDULER=false and
+  run_live.py refuses to start.
+- Old laptop run: `start.bat` -> scripts/run_live.py (paper guard, keep-awake incl. DISPLAY - this laptop uses Modern
   Standby and sleeps when the screen goes off -, auto-restart, logs/anchorline.log). Watchdog (app/watchdog.py):
   scheduler job "heartbeat" every minute; run_live restarts the app after a sleep gap (>3 min) or no heartbeat
   for 10 min, logging to run_log job "watchdog" (+ email to BUILDER_ALERT_EMAIL if set). On every start:
