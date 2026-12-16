@@ -230,14 +230,36 @@ def daily_report(session) -> None:
     send_daily_report(session, broker=broker)
 
 
+_was_owner = False
+
+
 def heartbeat(session) -> None:
-    """Every minute: proves the scheduler is running jobs, and takes/renews the one-trading-copy lease."""
-    global _last_heartbeat
+    """Every minute: proves the scheduler is running jobs, and takes/renews the one-trading-copy lease.
+    If this copy takes over trading later than its start-up (the old copy was still running then, so the
+    start-up sync was skipped), it syncs with Alpaca and checks sells right away."""
+    global _last_heartbeat, _was_owner
     from app.watchdog import claim_trading, record_heartbeat
     owner = claim_trading(session, INSTANCE_ID)
     if owner:
         record_heartbeat(session)
     _last_heartbeat = datetime.now(timezone.utc)
+    took_over = owner and not _was_owner and (_last_heartbeat - STARTED_AT).total_seconds() > 60
+    _was_owner = owner
+    if took_over:
+        safe_job("reconcile_takeover", reconcile_job, TRADING_LOCK)
+        safe_job("exits_takeover", exits, TRADING_LOCK)
+
+
+def release_lease() -> None:
+    """On shutdown: give up the trading lease so the next copy can take over within a minute."""
+    from app.watchdog import release_trading
+    s = SessionLocal()
+    try:
+        release_trading(s, INSTANCE_ID)
+    except Exception:  # noqa: BLE001 - shutting down anyway; the lease goes stale after 3 minutes
+        log.exception("could not release the trading lease")
+    finally:
+        s.close()
 
 
 def claim_startup(session) -> None:

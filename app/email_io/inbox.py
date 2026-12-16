@@ -157,7 +157,9 @@ def check_inbox(session: Session, llm, broker, settings: Optional[Settings] = No
         from app.email_io.gmail_api import GmailClient
         gmail = GmailClient(s)
     summary = {"seen": 0, "new": 0, "rule_changes": 0, "questions": 0, "replies": 0, "ignored": 0}
-    for msg_id in gmail.list_unread():
+    from app.email_io.gmail_api import DEFAULT_QUERY
+    query = DEFAULT_QUERY + (f" after:{int(s.INBOX_START_EPOCH)}" if getattr(s, "INBOX_START_EPOCH", 0) else "")
+    for msg_id in gmail.list_unread(query=query):
         summary["seen"] += 1
         m = gmail.get_message(msg_id)
         mid = (m.get("message_id") or "").strip() or f"<gmail-{m['id']}@mail.gmail.com>"
@@ -186,6 +188,19 @@ def _process(session: Session, m: dict, mid: str, from_addr: str, llm, broker, s
              now: datetime, summary: dict) -> None:
     subject, body = m.get("subject", ""), m.get("body", "")
     authorised = from_addr == (s.AUTHORISED_SENDER or "").lower()
+    if not authorised:
+        # Privacy: mail from anyone else is never sent to the AI, never stored with its address, subject or text,
+        # and never shown on the dashboard; we only record that it arrived and was ignored (no reply).
+        category = "SUSPICIOUS" if looks_like_injection(subject, body) else "OTHER"
+        session.add(EmailRecord(direction="in", message_id=mid, from_addr=None, to_addr=None, subject=None,
+                                body=None, received_or_sent_at=now, classification=category, auth_passed=False,
+                                action_taken=f"{category}: not from the authorised sender; logged only, no reply "
+                                             "(sender and content not stored)."))
+        session.add(RunLog(job="email.inbox", status="ok",
+                           message=f"email from another sender [{category}]: ignored, no reply (details not stored)"))
+        session.commit()
+        summary["ignored"] += 1
+        return
     trusted, auth_why = sender_authenticated(from_addr, m.get("headers", [])) if authorised else (False, "not the authorised sender")
     rec = EmailRecord(direction="in", message_id=mid, from_addr=from_addr, to_addr=m.get("to"), subject=subject,
                       body=body, received_or_sent_at=now, classification="pending", auth_passed=trusted,

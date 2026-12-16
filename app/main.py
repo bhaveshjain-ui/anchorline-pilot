@@ -35,6 +35,8 @@ async def lifespan(_: FastAPI):
     yield
     if sched is not None:
         sched.shutdown(wait=False)
+        from app.scheduler.jobs import release_lease
+        release_lease()   # hand trading to the new copy at once (Render starts it before stopping this one)
     if lock_sock is not None:
         lock_sock.close()
 

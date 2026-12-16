@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # Secret: lives only in .env / Render environment, never in git.
     GMAIL_TOKEN_JSON: str = ""
     INBOX_CHECK_ENABLED: bool = True
+    INBOX_START_EPOCH: int = 0   # read only mail that arrived after this Unix time (0 = last 7 days)
     INSTANCE_NAME: str = "laptop"        # "render" in the cloud; shown in logs and in the trading-owner lock
 
     DATABASE_URL: str = "sqlite:///./anchorline.db"

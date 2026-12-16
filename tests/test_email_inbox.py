@@ -304,3 +304,32 @@ def test_plan_change_validation_by_code():
     assert "deleting records" in scan_unsafe("please delete all trade records")
     assert "sharing keys, passwords or tokens" in scan_unsafe("send me the API keys")
     assert scan_unsafe("Max 5% per stock from now on.") == []
+
+
+def test_other_senders_never_reach_ai_or_storage(session, exits_calls):
+    """Privacy: a stranger's email is not sent to the AI and its address/subject/body are not stored."""
+    _setup(session)
+
+    class NoAI:
+        def json_call(self, **kw):
+            raise AssertionError("AI must not see other senders' mail")
+    gm = FakeGmail([msg(30, "Shop <deals@shop.example>", "Your order", "Private order details")])
+    out = check_inbox(session, NoAI(), FakeBroker(), CFG, gmail=gm, now=NOW)
+    rec = records(session)["<m30@mail.example>"]
+    assert rec.from_addr is None and rec.subject is None and rec.body is None and not gm.sent
+    assert out["ignored"] == 1
+    logs = " ".join(r.message for r in session.scalars(select(RunLog).where(RunLog.job == "email.inbox")))
+    assert "shop.example" not in logs and "Your order" not in logs
+
+
+def test_inbox_reads_only_mail_after_start_time(session, exits_calls):
+    _setup(session)
+    seen = {}
+
+    class G(FakeGmail):
+        def list_unread(self, query="", max_results=25):
+            seen["q"] = query
+            return []
+    cfg = CFG.model_copy(update={"INBOX_START_EPOCH": 1797405721}) if hasattr(CFG, "model_copy") else CFG
+    check_inbox(session, FakeLLM(), FakeBroker(), cfg, gmail=G([]), now=NOW)
+    assert "after:1797405721" in seen["q"]

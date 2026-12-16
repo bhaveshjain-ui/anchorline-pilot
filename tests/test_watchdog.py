@@ -155,3 +155,27 @@ def test_keep_awake_visits_own_public_url_only_on_render(monkeypatch):
     assert calls == ["https://anchorline-pilot-x.onrender.com/health"]
     assert "keep_awake" in jobs.OWNER_FREE_JOBS          # runs even on a copy that does not trade
     assert any(name == "keep_awake" for name, *_ in runner.SCHEDULE)
+
+
+def test_takeover_after_startup_runs_alpaca_sync_and_exits(monkeypatch):
+    """A new copy that only gets the lease after its start-up (old copy still running) catches up at once."""
+    from app.scheduler import jobs
+    ran = []
+    monkeypatch.setattr("app.watchdog.claim_trading", lambda s, me, now=None: True)
+    monkeypatch.setattr("app.watchdog.record_heartbeat", lambda s, now=None: None)
+    monkeypatch.setattr(jobs, "safe_job", lambda name, fn, lock=None: ran.append(name))
+    monkeypatch.setattr(jobs, "_was_owner", False)
+    monkeypatch.setattr(jobs, "STARTED_AT", datetime.now(timezone.utc) - timedelta(minutes=4))
+    jobs.heartbeat(None)
+    assert ran == ["reconcile_takeover", "exits_takeover"]
+    ran.clear()
+    jobs.heartbeat(None)                      # already the owner: no repeat
+    assert ran == []
+
+
+def test_lease_released_on_shutdown(monkeypatch):
+    from app.scheduler import jobs
+    released = []
+    monkeypatch.setattr("app.watchdog.release_trading", lambda s, me: released.append(me))
+    jobs.release_lease()
+    assert released == [jobs.INSTANCE_ID]

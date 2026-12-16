@@ -41,5 +41,7 @@ services:
         value: https://anchorline-pilot-two.vercel.app
       - key: INBOX_CHECK_ENABLED
         value: "true"
+      - key: INBOX_START_EPOCH      # read only mail that arrived after 16 Dec 2026 12:52 IST (not old personal mail)
+        value: "1797405721"
       - key: TZ
         value: UTC

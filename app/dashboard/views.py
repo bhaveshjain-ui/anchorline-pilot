@@ -267,8 +267,10 @@ def render_karthik(session: Session, broker=None, public: bool = False, now: Opt
     ai_today = costs_by_day.get(now.date(), 0.0)
     emails = [dict(ts=_ist(e.received_or_sent_at or e.created_at), frm=e.from_addr or "", subject=e.subject or "",
                    kind=e.classification or "", auth=bool(e.auth_passed), action=e.action_taken or "")
-              for e in session.scalars(select(EmailRecord).where(EmailRecord.direction == "in")
-                                       .order_by(EmailRecord.id.desc()).limit(50))]
+              for e in session.scalars(select(EmailRecord).where(
+                  EmailRecord.direction == "in",
+                  func.lower(EmailRecord.from_addr) == (get_settings().AUTHORISED_SENDER or "").lower())
+                  .order_by(EmailRecord.id.desc()).limit(50))]
     rule_rows, prev = [], None
     for r in session.scalars(select(RuleSet).order_by(RuleSet.version)):
         change = _rule_diff(prev, r.rules or {})
