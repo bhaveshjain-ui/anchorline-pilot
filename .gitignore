@@ -22,3 +22,5 @@ logs/
 *.db-wal
 *.db-shm
 *.db-journal
+secrets/
+client_secret*.json
