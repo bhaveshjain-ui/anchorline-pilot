@@ -30,6 +30,8 @@ SCHEDULE = [
     ("calendar_check", jobs.calendar_check, None, dict(day_of_week=WD, hour="8", minute="0")),
     ("publish", jobs.publish, None, dict(minute="*/2", second="40")),
     ("heartbeat", jobs.heartbeat, None, dict(minute="*", second="20")),
+    # Render free plan sleeps after 15 min without visits: visit our own public URL (no-op off Render)
+    ("keep_awake", jobs.keep_awake, None, dict(minute="*/5", second="40")),
     # inbox may sell (rule change -> run_exits), so it shares the trading lock
     ("inbox", jobs.inbox, T, dict(minute="*/5", second="30")),
 ]

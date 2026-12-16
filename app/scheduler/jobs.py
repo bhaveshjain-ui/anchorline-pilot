@@ -32,7 +32,7 @@ _clock_cache: tuple[float, Optional[bool]] = (0.0, None)
 
 # one trading copy at a time (app.watchdog lease in the shared DB); jobs below run on every copy
 INSTANCE_ID = f"{get_settings().INSTANCE_NAME}-{__import__('uuid').uuid4().hex[:8]}"
-OWNER_FREE_JOBS = {"heartbeat", "claim_startup", "publish"}
+OWNER_FREE_JOBS = {"heartbeat", "claim_startup", "publish", "keep_awake"}
 STARTED_AT = datetime.now(timezone.utc)
 _last_heartbeat: Optional[datetime] = None      # in-process: proves THIS copy's scheduler runs jobs
 _last_not_owner_log = 0.0
@@ -260,6 +260,21 @@ def scheduler_alive(max_quiet_s: float = 600, grace_s: float = 300) -> bool:
     if (now - STARTED_AT).total_seconds() < grace_s:
         return True
     return _last_heartbeat is not None and (now - _last_heartbeat).total_seconds() < max_quiet_s
+
+
+def keep_awake(session, http=None) -> None:
+    """Every 5 min: call our own PUBLIC address. Render's free plan stops a service after 15 min without
+    outside visits (the scheduler would stop with it); this request goes out through Render's front door, so
+    it counts as a visit. Render sets RENDER_EXTERNAL_URL itself; elsewhere (laptop, tests) this does nothing."""
+    import os
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+    if not url:
+        return
+    from app.retry import call_with_retries
+    client = http or httpx
+    r = call_with_retries(lambda: client.get(url.rstrip("/") + "/health", timeout=30), what="keep_awake", attempts=2)
+    if r.status_code >= 500:
+        raise RuntimeError(f"own /health answered {r.status_code}")
 
 
 def inbox(session) -> None:

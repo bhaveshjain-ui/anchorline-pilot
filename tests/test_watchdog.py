@@ -140,3 +140,18 @@ def test_run_live_refuses_to_start_when_scheduler_off(monkeypatch):
         raise AssertionError("must not start uvicorn")
     monkeypatch.setattr(sp, "Popen", boom)
     assert mod.main() == 0
+
+
+def test_keep_awake_visits_own_public_url_only_on_render(monkeypatch):
+    from types import SimpleNamespace
+    from app.scheduler import jobs, runner
+    calls = []
+    http = SimpleNamespace(get=lambda url, timeout: calls.append(url) or SimpleNamespace(status_code=200))
+    monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
+    jobs.keep_awake(None, http=http)
+    assert calls == []                                   # laptop / tests: nothing happens
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://anchorline-pilot-x.onrender.com/")
+    jobs.keep_awake(None, http=http)
+    assert calls == ["https://anchorline-pilot-x.onrender.com/health"]
+    assert "keep_awake" in jobs.OWNER_FREE_JOBS          # runs even on a copy that does not trade
+    assert any(name == "keep_awake" for name, *_ in runner.SCHEDULE)
