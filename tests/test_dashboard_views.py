@@ -189,3 +189,18 @@ def test_dark_mode_toggle_on_every_page():
     assert ":root[data-theme=dark]" in views.LAYOUT and 'id="themeBtn"' in views.LAYOUT
     assert "prefers-color-scheme: dark" in views.LAYOUT and "localStorage" in views.LAYOUT
     assert views.LAYOUT.index("al-theme") < views.LAYOUT.index("<style>")   # no light flash on reload
+
+
+def test_ticker_tape_moves_left_with_green_and_red_arrows(full):
+    """Every view shows the moving price tape: portfolio, each stock we hold (vs our buy price), S&P 500."""
+    b = Broker(prices={"ACME": 55.0, "BETA": 18.0})            # ACME +10% (up), BETA -10% (down)
+    items = {t["sym"]: t for t in views.ticker_items(full, views.portfolio(full, b))}
+    assert round(items["ACME"]["pct"], 2) == 10.0 and round(items["BETA"]["pct"], 2) == -10.0
+    assert round(items["S&P 500 (SPY)"]["pct"], 3) == round((694 / 690 - 1) * 100, 3) and "PORTFOLIO" in items
+    pages = [views.render_index(full, b, now=NOW), views.render_karthik(full, b, now=NOW),
+             views.render_anand(full, b, now=NOW), views.render_family(full, 1, b, now=NOW)]
+    for html in pages:
+        assert 'class="ticker"' in html and "@keyframes tick" in html and "translateX(-50%)" in html
+        assert '<span class="up">▲ +10.00%' in html and '<span class="down">▼ -10.00%' in html
+        assert html.count('aria-hidden="true"') >= 1          # second copy (seamless loop) hidden from screen readers
+    assert "WINR" not in pages[0].split('class="ticker"')[1].split("</header>")[0]   # closed trades not on the tape

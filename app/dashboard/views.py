@@ -77,11 +77,22 @@ tbody tr:hover td{background:var(--hover)}
 progress{width:100%;height:8px;accent-color:var(--g)}
 footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color:var(--ink2)}
 @media(max-width:640px){.bar{gap:6px;padding:0 10px}.brand{font-size:0;gap:0}.logo{width:26px;height:26px}nav{gap:0;overflow-x:auto;min-width:0;flex:1}nav a{padding:0 7px;font-size:13px;white-space:nowrap}.tag{display:none}.theme{margin-left:4px;width:32px;height:32px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:12px;min-width:0}.card b{font-size:17px;overflow-wrap:anywhere}main{padding:16px 12px}.hero .v{font-size:28px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.ticker{overflow:hidden;border-top:1px solid var(--line);background:var(--card);white-space:nowrap;font-size:13px}
+.ticker .track{display:inline-flex;animation:tick var(--tick-s,40s) linear infinite}.ticker:hover .track{animation-play-state:paused}
+.ticker .run{display:inline-flex}.tk{display:inline-flex;align-items:center;gap:6px;padding:8px 22px;border-right:1px solid var(--line);color:var(--ink)}
+.tk b{color:var(--head);font-weight:600}.tk i{font-style:normal;font-size:11px;color:var(--ink2)}
+.tk .up{color:var(--g);font-weight:600}.tk .down{color:var(--r);font-weight:600}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.ticker .track{animation:none}}
 </style></head><body>
 <header><div class="bar"><a class="brand" href="/"><span class="logo"></span>Anchorline</a>
 <nav><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
 <a href="/family/1" class="{{ 'on' if nav=='family' }}">Family</a><a href="/anand" class="{{ 'on' if nav=='anand' }}">Mr Anand</a></nav>
-<span class="tag">Paper trading only · pretend money</span><button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode" title="Light / dark mode">◐</button></div></header>
+<span class="tag">Paper trading only · pretend money</span><button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode" title="Light / dark mode">◐</button></div>
+{% if ticker %}<div class="ticker" role="marquee" aria-label="Live prices: our stocks, the portfolio and the S&amp;P 500"><div class="track">
+{% for copy in [1, 2] %}<div class="run"{% if copy == 2 %} aria-hidden="true"{% endif %}>{% for t in ticker %}<span class="tk"><b>{{ t.sym }}</b> {{ t.price|money }}
+<span class="{{ 'up' if t.pct >= 0 else 'down' }}">{{ '▲' if t.pct >= 0 else '▼' }} {{ '%+.2f'|format(t.pct) }}%</span><i>{{ t.note }}</i></span>{% endfor %}</div>{% endfor %}
+</div></div>{% endif %}</header>
 <main>{{ body }}</main>
 <footer>Updated {{ now_ist }} IST / {{ now_et }} ET · {{ mode }} ·
 {{ "public copy, refreshed every 2 minutes" if public else "live page, refreshes every minute" }}</footer>
@@ -163,9 +174,27 @@ def _mode() -> str:
             "DRY RUN (no orders sent)" if s.DRY_RUN else "buying switched off")
 
 
-def _page(title: str, nav: str, body: str, public: bool, now: Optional[datetime]) -> str:
+def ticker_items(session: Session, p: dict) -> list[dict]:
+    """Items for the moving ticker tape: portfolio, every stock we hold (change since we bought it), S&P 500."""
+    items = [dict(sym="PORTFOLIO", price=p["equity"], pct=p["pnl_pct"], note="since start")]
+    for x in p["positions"]:
+        if x["price"] is not None and x["upct"] is not None:
+            items.append(dict(sym=x["symbol"], price=x["price"], pct=x["upct"], note="since bought"))
+    first = session.scalars(select(EquitySnapshot).where(EquitySnapshot.spy_price.is_not(None))
+                            .order_by(EquitySnapshot.ts).limit(1)).first()
+    last = session.scalars(select(EquitySnapshot).where(EquitySnapshot.spy_price.is_not(None))
+                           .order_by(EquitySnapshot.ts.desc()).limit(1)).first()
+    if first is not None and last is not None and float(first.spy_price):
+        items.append(dict(sym="S&P 500 (SPY)", price=float(last.spy_price),
+                          pct=(float(last.spy_price) / float(first.spy_price) - 1) * 100, note="since start"))
+    return items
+
+
+def _page(title: str, nav: str, body: str, public: bool, now: Optional[datetime],
+          ticker: Optional[list] = None) -> str:
     now = now or datetime.now(UTC)
     return _env.from_string(LAYOUT).render(title=title, nav=nav, body=Markup(body), public=public, mode=_mode(),
+                                           ticker=ticker or [],
                                            now_ist=now.astimezone(IST).strftime("%a %d %b %H:%M"),
                                            now_et=now.astimezone(ET).strftime("%H:%M"))
 
@@ -204,7 +233,7 @@ INDEX = """{% macro tiles(positions) %}<div class="tiles">{% for x in positions 
 def render_index(session: Session, broker=None, public: bool = False, now: Optional[datetime] = None) -> str:
     p = portfolio(session, broker)
     body = _env.from_string(INDEX).render(p=p, fams=families(session))
-    return _page("Home", "index", body, public, now)
+    return _page("Home", "index", body, public, now, ticker_items(session, p))
 
 
 # ---------------------------------------------------------------- karthik
@@ -342,7 +371,7 @@ def render_karthik(session: Session, broker=None, public: bool = False, now: Opt
     body = _env.from_string(KARTHIK).render(p=p, trades=trades, costs=costs, ai_total=_ai_total(session),
                                             ai_today=ai_today, emails=emails, rule_rows=rule_rows, sources=sources,
                                             learning=learning, logs=logs, chart=chart, chart_js=_js(chart))
-    return _page("Karthik view", "karthik", body, public, now)
+    return _page("Karthik view", "karthik", body, public, now, ticker_items(session, p))
 
 
 # ---------------------------------------------------------------- family
@@ -398,7 +427,7 @@ def render_family(session: Session, n: int, broker=None, public: bool = False,
     """Raises FamilyNotFound for an unknown number (the router turns it into a friendly 404)."""
     data = family_share(session, n, broker)
     body = _env.from_string(FAMILY).render(**data)
-    return _page(data["f"].name, "family", body, public, now)
+    return _page(data["f"].name, "family", body, public, now, ticker_items(session, data["p"]))
 
 
 def render_family_not_found(session: Session, n: Any, public: bool = False, now: Optional[datetime] = None) -> str:
@@ -444,7 +473,7 @@ def render_anand(session: Session, broker=None, public: bool = False, now: Optio
     p = portfolio(session, broker)
     basis, best, worst = best_worst(session, p)
     body = _env.from_string(ANAND).render(p=p, basis=basis, best=best, worst=worst, ai_total=_ai_total(session))
-    return _page("Mr Anand view", "anand", body, public, now)
+    return _page("Mr Anand view", "anand", body, public, now, ticker_items(session, p))
 
 
 # ---------------------------------------------------------------- all pages (for publishing)
