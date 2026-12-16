@@ -82,6 +82,10 @@ def say(msg: str, log) -> None:
 def main() -> int:
     assert_paper_only()
     s = get_settings()
+    if not s.RUN_SCHEDULER:
+        print("RUN_SCHEDULER is false on this machine: the trading system runs in the cloud (Render), so this "
+              "laptop copy will NOT start. Only one copy may trade. Live dashboard: " + (s.DASHBOARD_PUBLIC_URL or ""))
+        return 0
     (ROOT / "logs").mkdir(exist_ok=True)
     log = open(ROOT / "logs" / "anchorline.log", "a", encoding="utf-8")
     say(f"starting: RUN_SCHEDULER={s.RUN_SCHEDULER} TRADING_ENABLED={s.TRADING_ENABLED} DRY_RUN={s.DRY_RUN}", log)

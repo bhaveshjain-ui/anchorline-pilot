@@ -124,3 +124,19 @@ def test_alert_goes_to_bot_address_with_oauth(session, monkeypatch):
     d = decide(now=T0, last_tick=T0 - timedelta(hours=1), heartbeat_age=3600, started_at=T0 - timedelta(hours=2))
     log_restart(session, d, Settings(_env_file=None, GMAIL_ADDRESS="bot@example.com", GMAIL_TOKEN_JSON='{"x":1}'))
     assert sent["to"] == "bot@example.com" and sent["kind"] == "alert"
+
+
+def test_run_live_refuses_to_start_when_scheduler_off(monkeypatch):
+    """The retired laptop copy must not start (only one copy may trade): RUN_SCHEDULER=false -> exit, no uvicorn."""
+    import importlib.util
+    import subprocess as sp
+    from types import SimpleNamespace
+    spec = importlib.util.spec_from_file_location("run_live_t", "scripts/run_live.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "assert_paper_only", lambda: None)
+    monkeypatch.setattr(mod, "get_settings", lambda: SimpleNamespace(RUN_SCHEDULER=False, DASHBOARD_PUBLIC_URL="x"))
+    def boom(*a, **k):
+        raise AssertionError("must not start uvicorn")
+    monkeypatch.setattr(sp, "Popen", boom)
+    assert mod.main() == 0
