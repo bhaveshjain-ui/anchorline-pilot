@@ -8,7 +8,7 @@ import logging
 import socket
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.config import assert_paper_only, get_settings
 
@@ -43,9 +43,9 @@ app = FastAPI(title="Anchorline Pilot", lifespan=lifespan)
 
 
 @app.get("/health")
-def health() -> dict:
+def health():
     s = get_settings()
-    return {
+    body = {
         "status": "ok",
         "time_utc": datetime.now(timezone.utc).isoformat(),
         "paper_only": True,
@@ -54,6 +54,15 @@ def health() -> dict:
         "scheduler": s.RUN_SCHEDULER,
         "heartbeat_age_s": _heartbeat_age(),
     }
+    if s.RUN_SCHEDULER:
+        from app.scheduler import jobs
+        body["instance"] = jobs.INSTANCE_ID
+        body["trading_copy"] = jobs._is_owner()
+        if not jobs.scheduler_alive():
+            # the host (Render health check / cron-job.org) sees 503 and restarts or alerts
+            body["status"] = "scheduler stuck"
+            return JSONResponse(body, status_code=503)
+    return body
 
 
 def _heartbeat_age():
@@ -67,14 +76,6 @@ def _heartbeat_age():
         return None
 
 
-@app.get("/", response_class=HTMLResponse)
-def dashboard() -> str:
-    from app.dashboard.simple import render
-    from app.db import SessionLocal
-    from app.scheduler.jobs import get_broker
-    with SessionLocal() as session:
-        try:
-            broker = get_broker()
-        except Exception:  # noqa: BLE001
-            broker = None
-        return render(session, broker)
+from app.dashboard.routes import router as dashboard_router  # noqa: E402  (/, /karthik, /family/{n}, /anand)
+
+app.include_router(dashboard_router)

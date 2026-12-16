@@ -4,8 +4,8 @@
 - scripts/run_live.py checks every minute. It restarts the app (which re-syncs with Alpaca first) when
   * the computer was asleep / paused (the watchdog's own 1-minute tick arrived far too late), or
   * no heartbeat for STALE_AFTER_S (scheduler stuck), after a start-up grace period.
-- Every restart is logged to run_log (shown on the dashboard) and, if configured, emailed to
-  BUILDER_ALERT_EMAIL. Restarting never duplicates orders: every order has a fixed client_order_id."""
+- Every restart is logged to run_log (shown on the dashboard) and emailed to the bot's own address
+  (BUILDER_ALERT_EMAIL if set, else GMAIL_ADDRESS) when Gmail is configured. Restarting never duplicates orders: every order has a fixed client_order_id."""
 from __future__ import annotations
 
 import logging
@@ -86,8 +86,8 @@ def log_restart(session: Session, d: Decision, settings=None, now: Optional[date
     session.commit()
     if settings is None:
         return
-    to = getattr(settings, "BUILDER_ALERT_EMAIL", "")
-    if not (to and settings.GMAIL_ADDRESS and settings.GMAIL_APP_PASSWORD):
+    to = getattr(settings, "BUILDER_ALERT_EMAIL", "") or settings.GMAIL_ADDRESS   # alerts go to the bot itself
+    if not (to and (getattr(settings, "GMAIL_TOKEN_JSON", "") or settings.GMAIL_APP_PASSWORD)):
         return
     try:
         from app.email_io.smtp import send_email
@@ -96,3 +96,56 @@ def log_restart(session: Session, d: Decision, settings=None, now: Optional[date
                    message_id=f"<anchorline-watchdog-{now.strftime('%Y%m%d%H%M%S')}@anchorline.pilot>")
     except Exception as e:  # noqa: BLE001 - an alert failure must never stop the watchdog
         log.warning("watchdog alert email failed: %s", e)
+
+
+# ---------------------------------------------------------------- one trading copy at a time
+# A copy may run order-related jobs only while it holds this lease (stored in the shared database, so it
+# works across computers: laptop vs Render, and Render's old vs new instance during a deploy).
+OWNER_KEY = "trading_owner"
+LEASE_STALE_S = 180          # an owner that has not renewed for 3 minutes is considered gone
+
+
+def _owner(session: Session) -> tuple[Optional[str], Optional[datetime]]:
+    v = session.scalar(select(SystemFlag.value).where(SystemFlag.key == OWNER_KEY))
+    if not v or "|" not in v:
+        return None, None
+    who, ts = v.rsplit("|", 1)
+    try:
+        t = datetime.fromisoformat(ts)
+    except ValueError:
+        return who, None
+    return who, (t if t.tzinfo else t.replace(tzinfo=timezone.utc))
+
+
+def claim_trading(session: Session, me: str, now: Optional[datetime] = None) -> bool:
+    """Take or renew the lease. False if another copy renewed it within LEASE_STALE_S."""
+    now = now or datetime.now(timezone.utc)
+    row = session.scalar(select(SystemFlag).where(SystemFlag.key == OWNER_KEY).with_for_update())
+    who, ts = _owner(session) if row is not None else (None, None)
+    if who and who != me and ts and (now - ts).total_seconds() < LEASE_STALE_S:
+        session.rollback()
+        return False
+    value = f"{me}|{now.isoformat()}"
+    if row is None:
+        session.add(SystemFlag(key=OWNER_KEY, value=value))
+    else:
+        row.value = value
+    session.commit()
+    if who and who != me:
+        session.add(RunLog(job="watchdog", status="ok",
+                           message=f"Trading taken over by {me} (previous copy {who} stopped renewing)"))
+        session.commit()
+    return True
+
+
+def holds_trading(session: Session, me: str, now: Optional[datetime] = None) -> bool:
+    now = now or datetime.now(timezone.utc)
+    who, ts = _owner(session)
+    return who == me and ts is not None and (now - ts).total_seconds() < LEASE_STALE_S
+
+
+def release_trading(session: Session, me: str) -> None:
+    row = session.scalar(select(SystemFlag).where(SystemFlag.key == OWNER_KEY))
+    if row is not None and (row.value or "").startswith(me + "|"):
+        row.value = None
+        session.commit()

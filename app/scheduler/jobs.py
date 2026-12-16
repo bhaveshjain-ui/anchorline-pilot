@@ -30,6 +30,13 @@ _llm = None
 _tradable: tuple[Optional[date], object] = (None, None)
 _clock_cache: tuple[float, Optional[bool]] = (0.0, None)
 
+# one trading copy at a time (app.watchdog lease in the shared DB); jobs below run on every copy
+INSTANCE_ID = f"{get_settings().INSTANCE_NAME}-{__import__('uuid').uuid4().hex[:8]}"
+OWNER_FREE_JOBS = {"heartbeat", "claim_startup", "publish"}
+STARTED_AT = datetime.now(timezone.utc)
+_last_heartbeat: Optional[datetime] = None      # in-process: proves THIS copy's scheduler runs jobs
+_last_not_owner_log = 0.0
+
 
 def get_broker():
     global _broker
@@ -65,7 +72,25 @@ def market_open(now: Optional[datetime] = None, use_alpaca: bool = True) -> bool
     return is_trading_day(et.date()) and time(9, 30) <= et.time() < time(16, 0)
 
 
+def _is_owner() -> bool:
+    from app.watchdog import holds_trading
+    s = SessionLocal()
+    try:
+        return holds_trading(s, INSTANCE_ID)
+    except Exception:  # noqa: BLE001 - if the DB cannot be read, do not trade
+        log.exception("could not read the trading lease")
+        return False
+    finally:
+        s.close()
+
+
 def safe_job(name: str, fn: Callable[[object], object], lock: Optional[threading.Lock] = None) -> None:
+    global _last_not_owner_log
+    if name not in OWNER_FREE_JOBS and not _is_owner():
+        if _time.monotonic() - _last_not_owner_log > 600:   # say it at most every 10 minutes
+            _last_not_owner_log = _time.monotonic()
+            _log(name, "skipped", f"{INSTANCE_ID} is not the trading copy (another copy holds the lease)")
+        return
     if lock is not None and not lock.acquire(timeout=LOCK_WAIT_S):
         _log(name, "skipped", f"previous job still running after {LOCK_WAIT_S}s; skipped this run")
         return
@@ -186,9 +211,13 @@ def calendar_check(session) -> None:
 
 
 def publish(session) -> None:
-    """Push the dashboard page to the public Vercel site (only if PUBLISH_URL/PUBLISH_SIGNING_KEY are set)."""
+    """Push the dashboard pages to the public Vercel site (only if PUBLISH_URL/PUBLISH_SIGNING_KEY are set)."""
     from app.reporting.publish import publish_dashboard
-    publish_dashboard(session)
+    try:
+        broker = get_broker()
+    except Exception:  # noqa: BLE001 - publish with the last snapshot instead of live prices
+        broker = None
+    publish_dashboard(session, broker=broker)
 
 
 def daily_report(session) -> None:
@@ -202,6 +231,41 @@ def daily_report(session) -> None:
 
 
 def heartbeat(session) -> None:
-    """Every minute: proves the scheduler is running jobs (checked by the watchdog in scripts/run_live.py)."""
-    from app.watchdog import record_heartbeat
-    record_heartbeat(session)
+    """Every minute: proves the scheduler is running jobs, and takes/renews the one-trading-copy lease."""
+    global _last_heartbeat
+    from app.watchdog import claim_trading, record_heartbeat
+    owner = claim_trading(session, INSTANCE_ID)
+    if owner:
+        record_heartbeat(session)
+    _last_heartbeat = datetime.now(timezone.utc)
+
+
+def claim_startup(session) -> None:
+    """At start: report any downtime (gap since the last heartbeat in the DB), then claim the lease."""
+    from app.watchdog import Decision, STALE_AFTER_S, heartbeat_age_s, log_restart
+    age = heartbeat_age_s(session)
+    if age is not None and age > STALE_AFTER_S:
+        now = datetime.now(timezone.utc)
+        ist = ZoneInfo("Asia/Kolkata")
+        d = Decision("restart", f"{INSTANCE_ID} started after {age / 60:.0f} min without any scheduler activity "
+                                f"(last heartbeat {(now - timedelta(seconds=age)).astimezone(ist):%d %b %H:%M} IST). "
+                                f"Re-syncing with Alpaca and catching up.", "sleep")
+        log_restart(session, d, get_settings())
+    heartbeat(session)
+
+
+def scheduler_alive(max_quiet_s: float = 600, grace_s: float = 300) -> bool:
+    """For /health: False once this copy's scheduler has not run its 1-minute heartbeat for 10 minutes."""
+    now = datetime.now(timezone.utc)
+    if (now - STARTED_AT).total_seconds() < grace_s:
+        return True
+    return _last_heartbeat is not None and (now - _last_heartbeat).total_seconds() < max_quiet_s
+
+
+def inbox(session) -> None:
+    """Every 5 min: read unread Gmail, act on authenticated rule changes/questions, log the rest."""
+    s = get_settings()
+    if not (s.INBOX_CHECK_ENABLED and (s.GMAIL_TOKEN_JSON or "").strip()):
+        return
+    from app.email_io.inbox import check_inbox
+    check_inbox(session, get_llm(), get_broker(), s)

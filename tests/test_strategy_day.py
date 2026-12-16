@@ -524,6 +524,7 @@ def test_scheduler_jobs_and_safe_job(db, monkeypatch):
             "reconcile_startup", "snapshot_market", "snapshot_hourly"} <= ids
     monkeypatch.setattr(jobs, "SessionLocal", lambda: db)
     monkeypatch.setattr(db, "close", lambda: None)
+    monkeypatch.setattr(jobs, "_is_owner", lambda: True)   # this copy holds the trading lease
     jobs.safe_job("boom", lambda s: 1 / 0)  # must not raise
     assert db.scalar(select(RunLog).where(RunLog.job == "boom")).status == "error"
     import threading

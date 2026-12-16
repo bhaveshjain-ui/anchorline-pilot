@@ -30,6 +30,8 @@ SCHEDULE = [
     ("calendar_check", jobs.calendar_check, None, dict(day_of_week=WD, hour="8", minute="0")),
     ("publish", jobs.publish, None, dict(minute="*/2", second="40")),
     ("heartbeat", jobs.heartbeat, None, dict(minute="*", second="20")),
+    # inbox may sell (rule change -> run_exits), so it shares the trading lock
+    ("inbox", jobs.inbox, T, dict(minute="*/5", second="30")),
 ]
 MISFIRE_GRACE_S = 900  # after a short pause, a missed run still happens (up to 15 min late) instead of being skipped
 
@@ -46,8 +48,10 @@ def build_scheduler(startup_jobs: bool = True) -> BackgroundScheduler:
     sched.add_job(jobs.safe_job, CronTrigger(timezone=IST, hour=19, minute=0),
                   args=["daily_report", jobs.daily_report, None], id="daily_report", name="daily_report",
                   replace_existing=True, misfire_grace_time=REPORT_LATE_OK_S)
-    if startup_jobs:  # after a (re)start: sync with Alpaca first, then fetch news
+    if startup_jobs:  # after a (re)start: claim the trading lease, sync with Alpaca, then news, then sells
         soon = datetime.now(timezone.utc) + timedelta(seconds=5)
+        sched.add_job(jobs.safe_job, DateTrigger(soon - timedelta(seconds=3)),
+                      args=["claim_startup", jobs.claim_startup, None], id="claim_startup")
         sched.add_job(jobs.safe_job, DateTrigger(soon), args=["reconcile_startup", jobs.reconcile_job, T],
                       id="reconcile_startup")
         sched.add_job(jobs.safe_job, DateTrigger(soon + timedelta(seconds=20)),
