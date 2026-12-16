@@ -1,0 +1,45 @@
+# Render Blueprint: ONE web service running the dashboard AND the trading scheduler (free plan).
+# Secrets are NOT here: add them in Render -> anchorline-pilot -> Environment -> "Add from .env"
+# (paste the file made by scripts/make_render_env.py). Paper trading only (assert_paper_only at startup).
+services:
+  - type: web
+    name: anchorline-pilot
+    runtime: docker
+    plan: free
+    region: ohio            # same AWS region as the Neon database (us-east-2)
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health   # returns 503 if the scheduler stops running jobs -> Render restarts it
+    envVars:
+      - key: ALPACA_BASE_URL
+        value: https://paper-api.alpaca.markets
+      - key: INSTANCE_NAME
+        value: render
+      - key: RUN_SCHEDULER
+        value: "true"
+      - key: TRADING_ENABLED
+        value: "true"
+      - key: DRY_RUN
+        value: "false"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL_FAST
+        value: gemini-3.5-flash-lite
+      - key: LLM_MODEL_DEEP
+        value: gemini-3.1-pro-preview
+      - key: AI_DAILY_BUDGET_USD
+        value: "3"
+      - key: AI_CHEAP_MODE_AT_PCT
+        value: "80"
+      - key: REPORT_TO
+        value: squad_1@pg27.mesaschool.co
+      - key: AUTHORISED_SENDER
+        value: squad_1@pg27.mesaschool.co
+      - key: PUBLISH_URL
+        value: https://anchorline-pilot-two.vercel.app
+      - key: DASHBOARD_PUBLIC_URL
+        value: https://anchorline-pilot-two.vercel.app
+      - key: INBOX_CHECK_ENABLED
+        value: "true"
+      - key: TZ
+        value: UTC
