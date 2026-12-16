@@ -221,3 +221,12 @@ def test_ticker_hidden_without_live_prices(full):
     html = views.render_index(full, None, now=NOW)
     tape = html.split('class="ticker"')[1].split("</header>")[0] if 'class="ticker"' in html else ""
     assert "ACME" not in tape and "BETA" not in tape
+
+
+def test_home_explains_purpose_with_limits_from_active_rules(full):
+    """Home opens with the purpose (every trade from a news story) and shows limits read from the active rules."""
+    html = views.render_index(full, None, now=NOW)
+    assert "Every trade starts with a news story." in html and "no real money at risk" in html
+    rules = views.get_active_rules(full)
+    assert f'At most {rules.max_position_pct:g}% of the money in one stock' in html      # 5 after Karthik's change
+    assert f"within {rules.max_holding_trading_days} trading days" in html

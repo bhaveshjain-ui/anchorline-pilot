@@ -85,6 +85,7 @@ footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color
 .tk .up{color:var(--g);font-weight:600}.tk .down{color:var(--r);font-weight:600}
 @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.ticker .track{animation:none}}
+.intro{padding:28px 0 8px;max-width:820px}.eyebrow{display:inline-block;font-size:12px;font-weight:600;color:var(--gd);background:var(--chipg);padding:5px 10px;border-radius:999px;margin-bottom:14px}h1.big{font-size:40px;line-height:1.15;letter-spacing:-.5px;margin:0 0 14px}.lead{font-size:17px;line-height:1.6;color:var(--ink);margin:0 0 10px}.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:22px 0 6px}.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;color:var(--ink2);font-size:13px;line-height:1.5}.step b{display:block;color:var(--head);font-size:15px;margin:10px 0 6px}.step .n{display:inline-flex;width:28px;height:28px;border-radius:8px;align-items:center;justify-content:center;background:var(--chipg);color:var(--gd);font-weight:700}@media(max-width:640px){h1.big{font-size:28px}.lead{font-size:15px}}
 </style></head><body>
 <header><div class="bar"><a class="brand" href="/"><span class="logo"></span>Anchorline</a>
 <nav><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
@@ -238,8 +239,18 @@ INDEX = """{% macro tiles(positions) %}<div class="tiles">{% for x in positions 
 {% if x.upct is not none %}<span class="chip {{ '' if x.upct >= 0 else 'neg' }}">{{ "%+.2f"|format(x.upct) }}%</span>
 <span class="small {{ 'pos' if (x.upnl or 0) >= 0 else 'neg' }}">{{ x.upnl|signed }}</span>{% endif %}
 </div>{% else %}<p class="muted">No stocks held right now (all in cash).</p>{% endfor %}</div>{% endmacro %}
-<h1>Anchorline Pilot</h1>
-<p class="muted">News-driven paper trading pilot for Anchorline Capital · $100,000 pretend money · 14–18 Dec 2026</p>
+<section class="intro"><span class="eyebrow">Anchorline Capital · news-driven trading pilot</span>
+<h1 class="big">Every trade starts with a news story.</h1>
+<p class="lead">Our system reads company news and official filings as they come out, buys only when a specific
+event gives a clear, checkable reason, and sells within days. No hunches, no tips, no hype: each position links to
+the story behind it and explains why we bought it, in plain words.</p>
+<p class="muted small">Paper trading pilot · $100,000 pretend money in an Alpaca paper account · 14–18 Dec 2026 · no real money at risk</p></section>
+<div class="how">
+<div class="step"><span class="n">1</span><b>News first</b>Every buy comes from one real news event or filing, with the link and a written reason you can check.</div>
+<div class="step"><span class="n">2</span><b>In and out in {{ p.rules.max_holding_trading_days }} days</b>We trade the reaction to the news, so every stock is sold within {{ p.rules.max_holding_trading_days }} trading days.</div>
+<div class="step"><span class="n">3</span><b>Safety before profit</b>At most {{ "%g"|format(p.rules.max_position_pct) }}% of the money in one stock, cash only: no borrowing, no short selling, no options.</div>
+<div class="step"><span class="n">4</span><b>Learns who to trust</b>After each sale we check how the news source did and trust good sources more, weak ones less.</div></div>
+<h2>Where we stand</h2>
 <div class="cards"><div class="card">Portfolio value<b>{{ p.equity|money }}</b></div>
 <div class="card">Change since start<b class="{{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ p.pnl|signed }} ({{ "%+.2f"|format(p.pnl_pct) }}%)</b></div>
 <div class="card">Completed trades<b>{{ p.completed }} / {{ p.target }}</b><span class="muted">{{ p.open_n }} open now</span></div></div>
