@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/", "destination": "https://anchorline-pilot-42dt.onrender.com/" },
+    { "source": "/karthik", "destination": "https://anchorline-pilot-42dt.onrender.com/karthik" },
+    { "source": "/anand", "destination": "https://anchorline-pilot-42dt.onrender.com/anand" },
+    { "source": "/family", "destination": "https://anchorline-pilot-42dt.onrender.com/family" },
+    { "source": "/family/:n", "destination": "https://anchorline-pilot-42dt.onrender.com/family/:n" },
+    { "source": "/health", "destination": "https://anchorline-pilot-42dt.onrender.com/health" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [ { "key": "Cache-Control", "value": "no-store" } ] }
+  ]
+}

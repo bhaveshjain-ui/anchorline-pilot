@@ -35,8 +35,10 @@ services:
         value: squad_1@pg27.mesaschool.co
       - key: AUTHORISED_SENDER
         value: squad_1@pg27.mesaschool.co
+      # Public link https://anchorline-pilot-two.vercel.app now proxies straight to this service
+      # (deploy/vercel-proxy). Uploading copies to Vercel Blob is switched off: its free quota ran out.
       - key: PUBLISH_URL
-        value: https://anchorline-pilot-two.vercel.app
+        value: ""
       - key: DASHBOARD_PUBLIC_URL
         value: https://anchorline-pilot-two.vercel.app
       - key: INBOX_CHECK_ENABLED

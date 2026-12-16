@@ -244,3 +244,15 @@ def test_home_feed_escapes_untrusted_reason(full):
     _trade(full, "EVIL", 5.0, reason="Big news " + EVIL + " and more facts here")
     html = views.render_index(full, None, now=NOW)
     assert EVIL not in html and "&lt;script&gt;" in html
+
+
+def test_karthik_modern_sections_and_header_not_overridden(full):
+    """Jump links to every section; trade cards keep reason + news link; no style re-uses the header's .bar class."""
+    import re
+    html = views.render_karthik(full, Broker(prices={"ACME": 55.0}), public=True, now=NOW)
+    for anchor in ("holdings", "chart", "trades", "costs", "emails", "rules", "sources", "log"):
+        assert f'href="#{anchor}"' in html and f'id="{anchor}"' in html
+    assert html.count('class="tcard"') == 4 and "Why we bought" in html and "Read the news story" in html
+    css = html.split("<style>")[1].split("</style>")[0]
+    bar_rules = re.findall(r"(?<![\w-])\.bar\{([^}]*)\}", css)
+    assert bar_rules and all("height:10px" not in r for r in bar_rules)          # header bar keeps its 64px height

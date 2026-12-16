@@ -64,13 +64,13 @@ app/
                    trust updates, AI cost); send_daily.py (once per IST date, pilot start .. end+1 day);
                    scheduler job "daily_report" 19:00 Asia/Kolkata, 4 h misfire grace; publish.py (Vercel mirror)
   dashboard/       views.py + routes.py: /, /karthik, /family/<1-14>, /anand (card style, holdings tiles);
-                   publish.py signs and posts all 17 pages to the Vercel mirror every 2 min
+                   served publicly via deploy/vercel-proxy (publish.py Blob mirror: off)
   scheduler/       jobs.py (safe_job + TRADING_LOCK / AI_LOCK, Alpaca-clock market_open, news, analysis,
                    entries, exits, final_selloff, eod_cancel, reconcile, snapshots) + runner.py (cron, ET)
-deploy/vercel/     public read-only dashboard (FastAPI on Vercel, project anchorline-pilot ->
-                   https://anchorline-pilot-two.vercel.app): stores the page in Vercel Blob; /api/publish needs an
-                   Ed25519 signature (laptop: PUBLISH_SIGNING_KEY; Vercel: PUBLISH_PUBLIC_KEY; scripts/make_publish_key.py). No Alpaca keys / DB / trading code on Vercel. Fed by app/reporting/publish.py
-                   (scheduler job "publish" every 2 min, or scripts/publish_dashboard.py --loop).
+deploy/vercel-proxy/ PUBLIC LINK https://anchorline-pilot-two.vercel.app (Vercel project anchorline-pilot): vercel.json
+                   rewrites /, /karthik, /anand, /family/<n>, /health straight to the Render service (live pages,
+                   nothing stored on Vercel). Since 16 Dec 2026: the old Blob mirror (deploy/vercel/, publish job) used
+                   up Vercel's free Blob quota and was suspended, so render.yaml sets PUBLISH_URL="" (publish job off).
 alembic/           migrations
 scripts/init_db.py create tables + idempotent seed (RuleSet v1, 14 families, sources)
 tests/             pytest suite
