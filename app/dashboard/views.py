@@ -32,56 +32,60 @@ _env = Environment(autoescape=select_autoescape(default=True))
 
 LAYOUT = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="60"><title>{{ title }} · Anchorline Pilot</title>
+<script>(function(){try{var t=localStorage.getItem('al-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
 <style>
-:root{--g:#00b386;--gd:#00916d;--r:#eb5b3c;--ink:#44475b;--ink2:#7c7e8c;--line:#e9e9eb;--bg:#f8f8f8}
+:root{--g:#00b386;--gd:#00916d;--r:#eb5b3c;--ink:#44475b;--ink2:#7c7e8c;--line:#e9e9eb;--bg:#f8f8f8;--card:#fff;--head:#1b1d2a;--hover:#fafafa;--avbg:#f0f1f6;--chipg:#e6f7f2;--chipr:#fdeeea;--shadow:rgba(0,0,0,.06);color-scheme:light}
+:root[data-theme=dark]{--g:#1fd09d;--gd:#3ddcac;--r:#ff7a5c;--ink:#c9cbd6;--ink2:#8d90a0;--line:#2b2e3b;--bg:#121318;--card:#1b1d26;--head:#f1f2f6;--hover:#222532;--avbg:#262a3a;--chipg:rgba(31,208,157,.14);--chipr:rgba(255,122,92,.14);--shadow:rgba(0,0,0,.4);color-scheme:dark}
+.theme{margin-left:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;width:36px;height:36px;cursor:pointer;font-size:16px;flex:none}.theme:hover{border-color:var(--g)}
 *{box-sizing:border-box}body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;margin:0;color:var(--ink);background:var(--bg);font-size:14px}
-a{color:var(--gd)}header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+a{color:var(--gd)}header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .bar{max-width:1200px;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:28px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#1b1d2a;text-decoration:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--head);text-decoration:none}
 .logo{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--g),#5367ff);display:inline-block}
 nav{display:flex;gap:6px;height:100%}nav a{display:flex;align-items:center;padding:0 12px;color:var(--ink2);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
-nav a.on{color:#1b1d2a;border-bottom-color:var(--g)}nav a:hover{color:#1b1d2a}
-.tag{margin-left:auto;font-size:12px;color:var(--gd);background:#e6f7f2;padding:5px 10px;border-radius:999px;white-space:nowrap}
+nav a.on{color:var(--head);border-bottom-color:var(--g)}nav a:hover{color:var(--head)}
+.tag{margin-left:auto;font-size:12px;color:var(--gd);background:var(--chipg);padding:5px 10px;border-radius:999px;white-space:nowrap}
 main{max-width:1200px;margin:0 auto;padding:24px}
-h1{margin:0 0 4px;font-size:24px;color:#1b1d2a;font-weight:600}h2{margin:32px 0 12px;font-size:18px;color:#1b1d2a;font-weight:600}
+h1{margin:0 0 4px;font-size:24px;color:var(--head);font-weight:600}h2{margin:32px 0 12px;font-size:18px;color:var(--head);font-weight:600}
 .muted{color:var(--ink2)}.small{font-size:12px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:16px 0}
-.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:var(--ink2);font-size:13px}
-.card b{display:block;font-size:22px;margin:6px 0 2px;color:#1b1d2a;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:var(--ink2);font-size:13px}
+.card b{display:block;font-size:22px;margin:6px 0 2px;color:var(--head);font-weight:600}
 .pos{color:var(--g)!important}.neg{color:var(--r)!important}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
-.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;transition:box-shadow .15s}
-.tile:hover{box-shadow:0 4px 16px rgba(0,0,0,.06)}
-.av{width:38px;height:38px;border-radius:10px;background:#f0f1f6;color:#5367ff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:12px}
-.tile .sym{font-weight:600;color:#1b1d2a}.tile .px{font-size:16px;font-weight:600;color:#1b1d2a;margin-top:10px}
-.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:#e6f7f2;color:var(--gd)}
-.chip.neg{background:#fdeeea}
-.panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:box-shadow .15s}
+.tile:hover{box-shadow:0 4px 16px var(--shadow)}
+.av{width:38px;height:38px;border-radius:10px;background:var(--avbg);color:#5367ff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:12px}
+.tile .sym{font-weight:600;color:var(--head)}.tile .px{font-size:16px;font-weight:600;color:var(--head);margin-top:10px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--chipg);color:var(--gd)}
+.chip.neg{background:var(--chipr)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--card)}
 th,td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
-th{color:var(--ink2);font-weight:500;font-size:12px;background:#fff;white-space:nowrap}tr:last-child td{border-bottom:0}
-tbody tr:hover td{background:#fafafa}
-.reason{max-width:480px;min-width:260px;line-height:1.45}table.wide{min-width:1100px}details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}.more{color:var(--gd);font-weight:600;white-space:nowrap}details[open] summary{display:none}.err{color:var(--r)}.warn{color:#b7791f}.big{font-size:17px;line-height:1.7;color:#1b1d2a}
+th{color:var(--ink2);font-weight:500;font-size:12px;background:var(--card);white-space:nowrap}tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--hover)}
+.reason{max-width:480px;min-width:260px;line-height:1.45}table.wide{min-width:1100px}details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}.more{color:var(--gd);font-weight:600;white-space:nowrap}details[open] summary{display:none}.err{color:var(--r)}.warn{color:#b7791f}.big{font-size:17px;line-height:1.7;color:var(--head)}
 .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.links a{display:block;padding:18px 20px;background:#fff;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:#1b1d2a;font-weight:600}
+.links a{display:block;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--head);font-weight:600}
 .links a:hover{border-color:var(--g)}.links a span{display:block;font-weight:400;margin-top:4px}
-.fam{display:flex;flex-wrap:wrap;gap:8px}.fam a{padding:7px 12px;background:#fff;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);font-size:13px}
+.fam{display:flex;flex-wrap:wrap;gap:8px}.fam a{padding:7px 12px;background:var(--card);border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);font-size:13px}
 .fam a:hover{border-color:var(--g);color:var(--gd)}
-.chart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
-.hero{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px}
-.hero .v{font-size:34px;font-weight:600;color:#1b1d2a;margin:6px 0}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px}
+.hero .v{font-size:34px;font-weight:600;color:var(--head);margin:6px 0}
 progress{width:100%;height:8px;accent-color:var(--g)}
 footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color:var(--ink2)}
-@media(max-width:640px){.bar{gap:10px;padding:0 10px}.brand{font-size:0;gap:0}nav a{padding:0 8px;font-size:13px}.tag{display:none}.cards{grid-template-columns:1fr 1fr}.card b{font-size:18px}main{padding:16px 12px}.hero .v{font-size:28px}}
+@media(max-width:640px){.bar{gap:6px;padding:0 10px}.brand{font-size:0;gap:0}.logo{width:26px;height:26px}nav{gap:0;overflow-x:auto;min-width:0;flex:1}nav a{padding:0 7px;font-size:13px;white-space:nowrap}.tag{display:none}.theme{margin-left:4px;width:32px;height:32px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:12px;min-width:0}.card b{font-size:17px;overflow-wrap:anywhere}main{padding:16px 12px}.hero .v{font-size:28px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 </style></head><body>
 <header><div class="bar"><a class="brand" href="/"><span class="logo"></span>Anchorline</a>
 <nav><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
 <a href="/family/1" class="{{ 'on' if nav=='family' }}">Family</a><a href="/anand" class="{{ 'on' if nav=='anand' }}">Mr Anand</a></nav>
-<span class="tag">Paper trading only · pretend money</span></div></header>
+<span class="tag">Paper trading only · pretend money</span><button class="theme" id="themeBtn" type="button" aria-label="Switch light or dark mode" title="Light / dark mode">◐</button></div></header>
 <main>{{ body }}</main>
 <footer>Updated {{ now_ist }} IST / {{ now_et }} ET · {{ mode }} ·
-{{ "public copy, refreshed every 2 minutes" if public else "live page, refreshes every minute" }}</footer></body></html>"""
+{{ "public copy, refreshed every 2 minutes" if public else "live page, refreshes every minute" }}</footer>
+<script>(function(){var b=document.getElementById('themeBtn');if(!b)return;b.onclick=function(){var r=document.documentElement,t=r.getAttribute('data-theme')==='dark'?'light':'dark';r.setAttribute('data-theme',t);try{localStorage.setItem('al-theme',t)}catch(e){}if(window.Chart){for(var k in Chart.instances){Chart.instances[k].update()}}};})();</script></body></html>"""
 
 
 def _fmt_money(x: Optional[float]) -> str:
@@ -256,10 +260,10 @@ KARTHIK = """{% macro tiles(positions) %}<div class="tiles">{% for x in position
 <div class="panel scroll"><table><tr><th>Time (IST)</th><th>Job</th><th>Status</th><th>Message</th></tr>
 {% for r in logs %}<tr><td>{{ r.ts }}</td><td>{{ r.job }}</td><td class="{{ 'err' if r.status=='error' else ('warn' if r.status in ('skipped','warning') else '') }}">{{ r.status }}</td><td>{{ r.msg }}</td></tr>{% endfor %}</table></div>
 {% if chart.labels %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>(function(){var d={{ chart_js }};if(!window.Chart)return;new Chart(document.getElementById('eq'),{type:'line',
+<script>(function(){var d={{ chart_js }};if(!window.Chart)return;function cv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}new Chart(document.getElementById('eq'),{type:'line',
 data:{labels:d.labels,datasets:[{label:'Portfolio value ($)',data:d.equity,borderColor:'#00b386',backgroundColor:'rgba(0,179,134,.08)',fill:true,pointRadius:0,tension:.2},
 {label:'S&P 500 (SPY), same start',data:d.spy,borderColor:'#9a9cab',borderDash:[4,4],pointRadius:0,tension:.2}]},
-options:{animation:false,plugins:{legend:{position:'bottom'}},scales:{x:{ticks:{maxTicksLimit:8}}}}});})();</script>{% endif %}"""
+options:{animation:false,plugins:{legend:{position:'bottom',labels:{color:cv('--ink')}}},scales:{x:{ticks:{maxTicksLimit:8,color:cv('--ink2')},grid:{color:cv('--line')}},y:{ticks:{color:cv('--ink2')},grid:{color:cv('--line')}}}}});document.getElementById('themeBtn').addEventListener('click',function(){var c=Chart.getChart('eq');if(!c)return;c.options.plugins.legend.labels.color=cv('--ink');['x','y'].forEach(function(a){c.options.scales[a].ticks.color=cv('--ink2');c.options.scales[a].grid.color=cv('--line')});c.update()});})();</script>{% endif %}"""
 
 
 def _rule_diff(prev: Optional[dict], cur: dict) -> str:

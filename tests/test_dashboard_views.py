@@ -181,3 +181,11 @@ def test_router_endpoints(monkeypatch):
         assert r.status_code == 200, path
     assert c.get("/family", follow_redirects=False).status_code == 307
     assert c.get("/family/99").status_code == 404 and c.get("/family/x").status_code == 404
+
+
+def test_dark_mode_toggle_on_every_page():
+    """Every page has the light/dark toggle, a dark colour set, and applies the saved theme before painting."""
+    from app.dashboard import views
+    assert ":root[data-theme=dark]" in views.LAYOUT and 'id="themeBtn"' in views.LAYOUT
+    assert "prefers-color-scheme: dark" in views.LAYOUT and "localStorage" in views.LAYOUT
+    assert views.LAYOUT.index("al-theme") < views.LAYOUT.index("<style>")   # no light flash on reload
