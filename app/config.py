@@ -32,7 +32,12 @@ class Settings(BaseSettings):
     GMAIL_APP_PASSWORD: str = ""
     REPORT_TO: str = "squad_1@pg27.mesaschool.co"
     AUTHORISED_SENDER: str = "squad_1@pg27.mesaschool.co"
-    BUILDER_ALERT_EMAIL: str = ""
+    BUILDER_ALERT_EMAIL: str = ""        # watchdog alerts; empty = the bot's own GMAIL_ADDRESS
+    # Gmail API (OAuth, no password): JSON with client_id, client_secret, refresh_token (scripts/gmail_signin.py).
+    # Secret: lives only in .env / Render environment, never in git.
+    GMAIL_TOKEN_JSON: str = ""
+    INBOX_CHECK_ENABLED: bool = True
+    INSTANCE_NAME: str = "laptop"        # "render" in the cloud; shown in logs and in the trading-owner lock
 
     DATABASE_URL: str = "sqlite:///./anchorline.db"
     DASHBOARD_PUBLIC_URL: str = ""
