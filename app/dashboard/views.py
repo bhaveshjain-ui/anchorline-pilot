@@ -30,27 +30,58 @@ IST, ET, UTC = ZoneInfo("Asia/Kolkata"), ZoneInfo("America/New_York"), timezone.
 TARGET = 20
 _env = Environment(autoescape=select_autoescape(default=True))
 
-LAYOUT = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+LAYOUT = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="60"><title>{{ title }} · Anchorline Pilot</title>
 <style>
-body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;color:#1b1f24;background:#fafbfc}
-header{background:#12355b;color:#fff;padding:14px 24px}header a{color:#cfe3ff;margin-right:16px;text-decoration:none}
-header a.on{color:#fff;font-weight:600;text-decoration:underline}main{padding:20px 24px;max-width:1200px}
-h1{margin:0 0 6px;font-size:24px}h2{margin:28px 0 8px;font-size:18px}.muted{color:#667}
-.cards{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.card{background:#fff;border:1px solid #dde;border-radius:8px;padding:12px 16px;min-width:160px}
-.card b{display:block;font-size:22px;margin-top:2px}.pos{color:#11793a}.neg{color:#b42318}
+:root{--g:#00b386;--gd:#00916d;--r:#eb5b3c;--ink:#44475b;--ink2:#7c7e8c;--line:#e9e9eb;--bg:#f8f8f8}
+*{box-sizing:border-box}body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;margin:0;color:var(--ink);background:var(--bg);font-size:14px}
+a{color:var(--gd)}header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.bar{max-width:1200px;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#1b1d2a;text-decoration:none}
+.logo{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--g),#5367ff);display:inline-block}
+nav{display:flex;gap:6px;height:100%}nav a{display:flex;align-items:center;padding:0 12px;color:var(--ink2);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
+nav a.on{color:#1b1d2a;border-bottom-color:var(--g)}nav a:hover{color:#1b1d2a}
+.tag{margin-left:auto;font-size:12px;color:var(--gd);background:#e6f7f2;padding:5px 10px;border-radius:999px;white-space:nowrap}
+main{max-width:1200px;margin:0 auto;padding:24px}
+h1{margin:0 0 4px;font-size:24px;color:#1b1d2a;font-weight:600}h2{margin:32px 0 12px;font-size:18px;color:#1b1d2a;font-weight:600}
+.muted{color:var(--ink2)}.small{font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:16px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:var(--ink2);font-size:13px}
+.card b{display:block;font-size:22px;margin:6px 0 2px;color:#1b1d2a;font-weight:600}
+.pos{color:var(--g)!important}.neg{color:var(--r)!important}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;transition:box-shadow .15s}
+.tile:hover{box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.av{width:38px;height:38px;border-radius:10px;background:#f0f1f6;color:#5367ff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:12px}
+.tile .sym{font-weight:600;color:#1b1d2a}.tile .px{font-size:16px;font-weight:600;color:#1b1d2a;margin-top:10px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:#e6f7f2;color:var(--gd)}
+.chip.neg{background:#fdeeea}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
-th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f1f3f6}
-.reason{max-width:520px}.err{color:#b42318}.warn{color:#8a6d00}.big{font-size:18px;line-height:1.6}
-.links a{display:inline-block;margin:6px 10px 6px 0;padding:14px 18px;background:#fff;border:1px solid #cdd;border-radius:8px;text-decoration:none;color:#12355b;font-weight:600}
-.fam a{margin-right:10px}.chart{background:#fff;border:1px solid #dde;border-radius:8px;padding:10px;max-width:900px}
+th,td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{color:var(--ink2);font-weight:500;font-size:12px;background:#fff;white-space:nowrap}tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#fafafa}
+.reason{max-width:480px;min-width:260px;line-height:1.45}table.wide{min-width:1100px}details summary{cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}.more{color:var(--gd);font-weight:600;white-space:nowrap}details[open] summary{display:none}.err{color:var(--r)}.warn{color:#b7791f}.big{font-size:17px;line-height:1.7;color:#1b1d2a}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.links a{display:block;padding:18px 20px;background:#fff;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:#1b1d2a;font-weight:600}
+.links a:hover{border-color:var(--g)}.links a span{display:block;font-weight:400;margin-top:4px}
+.fam{display:flex;flex-wrap:wrap;gap:8px}.fam a{padding:7px 12px;background:#fff;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);font-size:13px}
+.fam a:hover{border-color:var(--g);color:var(--gd)}
+.chart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.hero{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px}
+.hero .v{font-size:34px;font-weight:600;color:#1b1d2a;margin:6px 0}
+progress{width:100%;height:8px;accent-color:var(--g)}
+footer{max-width:1200px;margin:0 auto;padding:8px 24px 32px;font-size:12px;color:var(--ink2)}
+@media(max-width:640px){.bar{gap:10px;padding:0 10px}.brand{font-size:0;gap:0}nav a{padding:0 8px;font-size:13px}.tag{display:none}.cards{grid-template-columns:1fr 1fr}.card b{font-size:18px}main{padding:16px 12px}.hero .v{font-size:28px}}
 </style></head><body>
-<header><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
-<a href="/family/1" class="{{ 'on' if nav=='family' }}">Family</a><a href="/anand" class="{{ 'on' if nav=='anand' }}">Mr Anand</a>
-<span style="float:right" class="muted">Anchorline Pilot · paper trading only</span></header>
-<main>{{ body }}
-<p class="muted" style="margin-top:28px">Updated {{ now_ist }} IST / {{ now_et }} ET · {{ mode }} ·
-{{ "public copy, refreshed every 2 minutes" if public else "live page, refreshes every minute" }}</p></main></body></html>"""
+<header><div class="bar"><a class="brand" href="/"><span class="logo"></span>Anchorline</a>
+<nav><a href="/" class="{{ 'on' if nav=='index' }}">Home</a><a href="/karthik" class="{{ 'on' if nav=='karthik' }}">Karthik</a>
+<a href="/family/1" class="{{ 'on' if nav=='family' }}">Family</a><a href="/anand" class="{{ 'on' if nav=='anand' }}">Mr Anand</a></nav>
+<span class="tag">Paper trading only · pretend money</span></div></header>
+<main>{{ body }}</main>
+<footer>Updated {{ now_ist }} IST / {{ now_et }} ET · {{ mode }} ·
+{{ "public copy, refreshed every 2 minutes" if public else "live page, refreshes every minute" }}</footer></body></html>"""
 
 
 def _fmt_money(x: Optional[float]) -> str:
@@ -144,15 +175,25 @@ def _ai_total(session: Session) -> float:
 
 
 # ---------------------------------------------------------------- index
-INDEX = """<h1>Anchorline Pilot</h1>
+INDEX = """{% macro tiles(positions) %}<div class="tiles">{% for x in positions %}<div class="tile">
+<div class="av">{{ x.symbol[:2] }}</div><div class="sym">{{ x.symbol }}</div>
+<div class="muted small">{{ "%g"|format(x.qty) }} shares · sell by {{ x.deadline or "n/a" }}</div>
+<div class="px">{{ x.price|money if x.price is not none else "n/a" }}</div>
+{% if x.upct is not none %}<span class="chip {{ '' if x.upct >= 0 else 'neg' }}">{{ "%+.2f"|format(x.upct) }}%</span>
+<span class="small {{ 'pos' if (x.upnl or 0) >= 0 else 'neg' }}">{{ x.upnl|signed }}</span>{% endif %}
+</div>{% else %}<p class="muted">No stocks held right now (all in cash).</p>{% endfor %}</div>{% endmacro %}
+<h1>Anchorline Pilot</h1>
 <p class="muted">News-driven paper trading pilot for Anchorline Capital · $100,000 pretend money · 14–18 Dec 2026</p>
 <div class="cards"><div class="card">Portfolio value<b>{{ p.equity|money }}</b></div>
 <div class="card">Change since start<b class="{{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ p.pnl|signed }} ({{ "%+.2f"|format(p.pnl_pct) }}%)</b></div>
 <div class="card">Completed trades<b>{{ p.completed }} / {{ p.target }}</b><span class="muted">{{ p.open_n }} open now</span></div></div>
+<div class="card" style="margin-top:-2px"><span>Progress to {{ p.target }} completed round trips</span>
+<progress value="{{ p.completed }}" max="{{ p.target }}"></progress></div>
+<h2>Stocks we hold now</h2>{{ tiles(p.positions) }}
 <h2>Choose a view</h2>
-<div class="links"><a href="/karthik">Karthik view<br><span class="muted">every trade, reasons, links, costs, emails</span></a>
-<a href="/family/1">Family view<br><span class="muted">one family's share (Family 1 example)</span></a>
-<a href="/anand">Mr Anand view<br><span class="muted">one-page summary</span></a></div>
+<div class="links"><a href="/karthik">Karthik view<span class="muted">every trade, reasons, links, costs, emails</span></a>
+<a href="/family/1">Family view<span class="muted">one family's share (Family 1 example)</span></a>
+<a href="/anand">Mr Anand view<span class="muted">one-page summary</span></a></div>
 <h2>All 14 families</h2><p class="fam">{% for f in fams %}<a href="/family/{{ loop.index }}">{{ f.name }}</a> {% endfor %}</p>"""
 
 
@@ -163,53 +204,61 @@ def render_index(session: Session, broker=None, public: bool = False, now: Optio
 
 
 # ---------------------------------------------------------------- karthik
-KARTHIK = """<h1>Karthik view</h1>
+KARTHIK = """{% macro tiles(positions) %}<div class="tiles">{% for x in positions %}<div class="tile">
+<div class="av">{{ x.symbol[:2] }}</div><div class="sym">{{ x.symbol }}</div>
+<div class="muted small">{{ "%g"|format(x.qty) }} shares · sell by {{ x.deadline or "n/a" }}</div>
+<div class="px">{{ x.price|money if x.price is not none else "n/a" }}</div>
+{% if x.upct is not none %}<span class="chip {{ '' if x.upct >= 0 else 'neg' }}">{{ "%+.2f"|format(x.upct) }}%</span>
+<span class="small {{ 'pos' if (x.upnl or 0) >= 0 else 'neg' }}">{{ x.upnl|signed }}</span>{% endif %}
+</div>{% else %}<p class="muted">No stocks held right now (all in cash).</p>{% endfor %}</div>{% endmacro %}
+<h1>Karthik view</h1>
 <div class="cards"><div class="card">Portfolio value<b>{{ p.equity|money }}</b><span class="muted">{{ "live from Alpaca" if p.where=='live' else "last snapshot" }}</span></div>
 <div class="card">Cash<b>{{ p.cash|money }}</b></div>
 <div class="card">Profit / loss<b class="{{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ p.pnl|signed }} ({{ "%+.2f"|format(p.pnl_pct) }}%)</b></div>
 <div class="card">Completed round trips<b>{{ p.completed }} / {{ p.target }}</b><span class="muted">{{ p.open_n }} open</span></div>
 <div class="card">AI cost total<b>{{ ai_total|money }}</b><span class="muted">today {{ ai_today|money }}</span></div></div>
 
+<h2>Holdings ({{ p.open_n }})</h2>{{ tiles(p.positions) }}
 <h2>Portfolio value</h2>
 <div class="chart">{% if chart.labels %}<canvas id="eq" height="110"></canvas>{% else %}<p class="muted">No snapshots yet.</p>{% endif %}</div>
 
 <h2>Trades ({{ trades|length }})</h2>
-<table><tr><th>#</th><th>Stock</th><th>Status</th><th>Qty</th><th>Bought (IST)</th><th>Entry</th><th>Exit / now</th><th>P/L</th>
+<div class="panel scroll"><table class="wide"><tr><th>#</th><th>Stock</th><th>Status</th><th>Qty</th><th>Bought (IST)</th><th>Entry</th><th>Exit / now</th><th>P/L</th>
 <th>Sell by</th><th>Source</th><th>Why we bought</th><th>News</th><th>Why we sold</th></tr>
 {% for t in trades %}<tr><td>{{ t.id }}</td><td><b>{{ t.symbol }}</b></td><td>{{ t.status }}</td><td>{{ "%g"|format(t.qty) }}</td>
 <td>{{ t.entry_ist }}</td><td>{{ t.entry|money if t.entry is not none else "" }}</td><td>{{ t.exit_txt }}</td>
 <td class="{{ 'pos' if (t.pnl or 0) >= 0 else 'neg' }}">{{ t.pnl_txt }}</td><td>{{ t.deadline or "" }}</td><td>{{ t.source }}</td>
-<td class="reason">{{ t.reason }}</td><td>{% if t.url %}<a href="{{ t.url }}" target="_blank" rel="noopener noreferrer">news link</a>{% endif %}</td>
+<td class="reason">{% if t.reason and t.reason|length > 160 %}<details><summary>{{ t.reason[:150] }}… <span class="more">Read more</span></summary>{{ t.reason }}</details>{% else %}{{ t.reason }}{% endif %}</td><td>{% if t.url %}<a href="{{ t.url }}" target="_blank" rel="noopener noreferrer">news link</a>{% endif %}</td>
 <td class="reason">{{ t.exit_reason or "" }}</td></tr>
-{% else %}<tr><td colspan="13" class="muted">No trades yet.</td></tr>{% endfor %}</table>
+{% else %}<tr><td colspan="13" class="muted">No trades yet.</td></tr>{% endfor %}</table></div>
 
 <h2>AI running cost per day</h2>
-<table style="max-width:420px"><tr><th>Date (UTC)</th><th>Cost</th></tr>
+<div class="panel scroll" style="max-width:420px"><table><tr><th>Date (UTC)</th><th>Cost</th></tr>
 {% for d, usd in costs %}<tr><td>{{ d }}</td><td>{{ usd|money }}</td></tr>{% else %}<tr><td colspan="2" class="muted">No AI cost yet.</td></tr>{% endfor %}
-<tr><th>Total</th><th>{{ ai_total|money }}</th></tr></table>
+<tr><th>Total</th><th>{{ ai_total|money }}</th></tr></table></div>
 
 <h2>Emails received and what we did</h2>
-<table><tr><th>Time (IST)</th><th>From</th><th>Subject</th><th>Type</th><th>Sender verified</th><th>Action taken</th></tr>
+<div class="panel scroll"><table><tr><th>Time (IST)</th><th>From</th><th>Subject</th><th>Type</th><th>Sender verified</th><th>Action taken</th></tr>
 {% for e in emails %}<tr><td>{{ e.ts }}</td><td>{{ e.frm }}</td><td>{{ e.subject }}</td><td>{{ e.kind }}</td>
 <td class="{{ '' if e.auth else 'warn' }}">{{ "yes" if e.auth else "no" }}</td><td class="reason">{{ e.action }}</td></tr>
-{% else %}<tr><td colspan="6" class="muted">No emails received yet.</td></tr>{% endfor %}</table>
+{% else %}<tr><td colspan="6" class="muted">No emails received yet.</td></tr>{% endfor %}</table></div>
 
 <h2>Rule changes</h2>
-<table><tr><th>Version</th><th>Effective (IST)</th><th>Active</th><th>What changed</th></tr>
-{% for r in rule_rows %}<tr><td>v{{ r.version }}</td><td>{{ r.ts }}</td><td>{{ "yes" if r.active else "" }}</td><td class="reason">{{ r.change }}</td></tr>{% endfor %}</table>
+<div class="panel scroll"><table><tr><th>Version</th><th>Effective (IST)</th><th>Active</th><th>What changed</th></tr>
+{% for r in rule_rows %}<tr><td>v{{ r.version }}</td><td>{{ r.ts }}</td><td>{{ "yes" if r.active else "" }}</td><td class="reason">{{ r.change }}</td></tr>{% endfor %}</table></div>
 
 <h2>Source trust (learned from closed trades)</h2>
-<table style="max-width:700px"><tr><th>Source</th><th>Trust</th><th>Wins / losses / neutral</th><th>Active</th></tr>
-{% for s in sources %}<tr><td>{{ s.name }}</td><td>{{ "%.2f"|format(s.trust_score) }}</td><td>{{ s.wins }} / {{ s.losses }} / {{ s.neutrals }}</td><td>{{ "yes" if s.active else "no" }}</td></tr>{% endfor %}</table>
+<div class="panel scroll" style="max-width:700px"><table><tr><th>Source</th><th>Trust</th><th>Wins / losses / neutral</th><th>Active</th></tr>
+{% for s in sources %}<tr><td>{{ s.name }}</td><td>{{ "%.2f"|format(s.trust_score) }}</td><td>{{ s.wins }} / {{ s.losses }} / {{ s.neutrals }}</td><td>{{ "yes" if s.active else "no" }}</td></tr>{% endfor %}</table></div>
 {% if learning %}<ul>{% for l in learning %}<li>{{ l.ts }} · {{ l.source }}: {{ "%.2f"|format(l.old) }} → {{ "%.2f"|format(l.new) }} · {{ l.why }}</li>{% endfor %}</ul>{% endif %}
 
 <h2>Recent system log</h2>
-<table><tr><th>Time (IST)</th><th>Job</th><th>Status</th><th>Message</th></tr>
-{% for r in logs %}<tr><td>{{ r.ts }}</td><td>{{ r.job }}</td><td class="{{ 'err' if r.status=='error' else ('warn' if r.status in ('skipped','warning') else '') }}">{{ r.status }}</td><td>{{ r.msg }}</td></tr>{% endfor %}</table>
+<div class="panel scroll"><table><tr><th>Time (IST)</th><th>Job</th><th>Status</th><th>Message</th></tr>
+{% for r in logs %}<tr><td>{{ r.ts }}</td><td>{{ r.job }}</td><td class="{{ 'err' if r.status=='error' else ('warn' if r.status in ('skipped','warning') else '') }}">{{ r.status }}</td><td>{{ r.msg }}</td></tr>{% endfor %}</table></div>
 {% if chart.labels %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>(function(){var d={{ chart_js }};if(!window.Chart)return;new Chart(document.getElementById('eq'),{type:'line',
-data:{labels:d.labels,datasets:[{label:'Portfolio value ($)',data:d.equity,borderColor:'#12355b',pointRadius:0,tension:.2},
-{label:'S&P 500 (SPY), same start',data:d.spy,borderColor:'#9aa5b1',borderDash:[4,4],pointRadius:0,tension:.2}]},
+data:{labels:d.labels,datasets:[{label:'Portfolio value ($)',data:d.equity,borderColor:'#00b386',backgroundColor:'rgba(0,179,134,.08)',fill:true,pointRadius:0,tension:.2},
+{label:'S&P 500 (SPY), same start',data:d.spy,borderColor:'#9a9cab',borderDash:[4,4],pointRadius:0,tension:.2}]},
 options:{animation:false,plugins:{legend:{position:'bottom'}},scales:{x:{ticks:{maxTicksLimit:8}}}}});})();</script>{% endif %}"""
 
 
@@ -294,6 +343,8 @@ def render_karthik(session: Session, broker=None, public: bool = False, now: Opt
 
 # ---------------------------------------------------------------- family
 FAMILY = """<h1>{{ f.name }}</h1>
+<div class="hero" style="margin-top:14px"><span class="muted">Your family's share</span><div class="v">{{ value|money }}</div>
+<span class="chip {{ '' if pnl >= 0 else 'neg' }}">{{ "%+.2f"|format(pnl_pct) }}%</span></div>
 <p class="big">Your family owns <b>{{ "%.2f"|format(pct) }}%</b> of the fund.
 Your share is worth <b>{{ value|money }}</b> today, {{ "up" if pnl >= 0 else "down" }}
 <b class="{{ 'pos' if pnl >= 0 else 'neg' }}">{{ (pnl if pnl >= 0 else -pnl)|money }} ({{ "%+.2f"|format(pnl_pct) }}%)</b>
@@ -304,10 +355,10 @@ since the pilot started on 14 Dec with {{ start_value|money }}.</p>
 <div class="card">Your share of cash<b>{{ cash_share|money }}</b></div>
 <div class="card">Whole fund<b>{{ p.equity|money }}</b></div></div>
 <h2>Your share of the stocks we hold now</h2>
-<table style="max-width:720px"><tr><th>Stock</th><th>Your share of its value</th><th>Gain / loss so far</th><th>Will be sold by</th></tr>
+<div class="panel scroll" style="max-width:720px"><table><tr><th>Stock</th><th>Your share of its value</th><th>Gain / loss so far</th><th>Will be sold by</th></tr>
 {% for x in rows %}<tr><td><b>{{ x.symbol }}</b></td><td>{{ x.value|money }}</td>
 <td class="{{ 'pos' if (x.upnl or 0) >= 0 else 'neg' }}">{{ x.upnl|signed if x.upnl is not none else "n/a" }}</td><td>{{ x.deadline or "" }}</td></tr>
-{% else %}<tr><td colspan="4" class="muted">No stocks held right now (all in cash).</td></tr>{% endfor %}</table>
+{% else %}<tr><td colspan="4" class="muted">No stocks held right now (all in cash).</td></tr>{% endfor %}</table></div>
 <h2>Other families</h2><p class="fam">{% for g in fams %}{% if loop.index != n %}<a href="/family/{{ loop.index }}">{{ g.name }}</a> {% endif %}{% endfor %}</p>"""
 
 NOT_FOUND = """<h1>Family not found</h1><p>There is no family number {{ n }}. Choose one of the 14 families:</p>
@@ -353,6 +404,9 @@ def render_family_not_found(session: Session, n: Any, public: bool = False, now:
 
 # ---------------------------------------------------------------- anand
 ANAND = """<h1>Mr Anand view: summary</h1>
+<div class="hero" style="margin-top:14px"><span class="muted">Total value</span><div class="v">{{ p.equity|money }}</div>
+<span class="chip {{ '' if p.pnl >= 0 else 'neg' }}">{{ "%+.2f"|format(p.pnl_pct) }}%</span>
+<span class="{{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ p.pnl|signed }}</span> <span class="muted">since the start ({{ p.start|money }})</span></div>
 <div class="cards"><div class="card">Total value<b>{{ p.equity|money }}</b><span class="muted">started at {{ p.start|money }}</span></div>
 <div class="card">Change<b class="{{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ "%+.2f"|format(p.pnl_pct) }}%</b><span class="muted">{{ p.pnl|signed }}</span></div>
 <div class="card">Trades done<b>{{ p.completed }} / {{ p.target }}</b><span class="muted">completed round trips · {{ p.open_n }} open now</span></div>
@@ -360,9 +414,9 @@ ANAND = """<h1>Mr Anand view: summary</h1>
 <h2>Best and worst trade</h2>
 {% if basis == 'none' %}<p class="muted">No trades yet.</p>
 {% else %}{% if basis == 'open' %}<p class="muted">No trade has been completed yet, so these are the best and worst positions we hold now (gain or loss so far).</p>{% endif %}
-<table style="max-width:640px"><tr><th></th><th>Stock</th><th>Result</th></tr>
+<div class="panel scroll" style="max-width:640px"><table><tr><th></th><th>Stock</th><th>Result</th></tr>
 <tr><td>Best</td><td><b>{{ best.symbol }}</b></td><td class="{{ 'pos' if best.pct >= 0 else 'neg' }}">{{ "%+.2f"|format(best.pct) }}% ({{ best.money|signed }})</td></tr>
-<tr><td>Worst</td><td><b>{{ worst.symbol }}</b></td><td class="{{ 'pos' if worst.pct >= 0 else 'neg' }}">{{ "%+.2f"|format(worst.pct) }}% ({{ worst.money|signed }})</td></tr></table>{% endif %}
+<tr><td>Worst</td><td><b>{{ worst.symbol }}</b></td><td class="{{ 'pos' if worst.pct >= 0 else 'neg' }}">{{ "%+.2f"|format(worst.pct) }}% ({{ worst.money|signed }})</td></tr></table></div>{% endif %}
 <p class="muted">Every trade comes from a specific news event and is sold within 3 trading days. Paper money only.</p>"""
 
 
