@@ -19,3 +19,6 @@ build/
 .vscode/
 *.log
 logs/
+*.db-wal
+*.db-shm
+*.db-journal
