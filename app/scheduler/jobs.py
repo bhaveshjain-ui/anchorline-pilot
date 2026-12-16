@@ -199,3 +199,9 @@ def daily_report(session) -> None:
     except Exception:  # noqa: BLE001 - the report still goes out without live prices
         broker = None
     send_daily_report(session, broker=broker)
+
+
+def heartbeat(session) -> None:
+    """Every minute: proves the scheduler is running jobs (checked by the watchdog in scripts/run_live.py)."""
+    from app.watchdog import record_heartbeat
+    record_heartbeat(session)

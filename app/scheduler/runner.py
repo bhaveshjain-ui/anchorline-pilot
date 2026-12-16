@@ -29,12 +29,14 @@ SCHEDULE = [
     ("snapshot_hourly", jobs.snapshot_offhours, None, dict(minute="7")),
     ("calendar_check", jobs.calendar_check, None, dict(day_of_week=WD, hour="8", minute="0")),
     ("publish", jobs.publish, None, dict(minute="*/2", second="40")),
+    ("heartbeat", jobs.heartbeat, None, dict(minute="*", second="20")),
 ]
+MISFIRE_GRACE_S = 900  # after a short pause, a missed run still happens (up to 15 min late) instead of being skipped
 
 
 def build_scheduler(startup_jobs: bool = True) -> BackgroundScheduler:
     sched = BackgroundScheduler(timezone=TZ, job_defaults={"coalesce": True, "max_instances": 1,
-                                                           "misfire_grace_time": 120})
+                                                           "misfire_grace_time": MISFIRE_GRACE_S})
     for job_id, fn, lock, trig in SCHEDULE:
         trigger = (OrTrigger([CronTrigger(timezone=TZ, day_of_week=WD, hour=9, minute=45),
                               CronTrigger(timezone=TZ, day_of_week=WD, hour="10-14", minute="0,15,30,45")])
@@ -50,4 +52,7 @@ def build_scheduler(startup_jobs: bool = True) -> BackgroundScheduler:
                       id="reconcile_startup")
         sched.add_job(jobs.safe_job, DateTrigger(soon + timedelta(seconds=20)),
                       args=["news_startup", jobs.news, A], id="news_startup")
+        # catch up on sells at once (only acts while the market is open; risk guard + order ids prevent repeats)
+        sched.add_job(jobs.safe_job, DateTrigger(soon + timedelta(seconds=40)),
+                      args=["exits_startup", jobs.exits, T], id="exits_startup")
     return sched

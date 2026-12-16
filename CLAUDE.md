@@ -118,7 +118,11 @@ docs/BRIEF.md      the brief (source of truth)
 - DRY_RUN holdings are marked to the latest price in build_portfolio_state (equity includes simulated P&L).
 - AI budget: AI_DAILY_BUDGET_USD (env) and rule max_llm_usd_per_day, lower wins (engine.daily_budget). From
   AI_CHEAP_MODE_AT_PCT only the fast model is used; at 100% analysis stops (UTC day). Exits never depend on AI.
-- Live run: `start.bat` -> scripts/run_live.py (paper guard, keep-awake, auto-restart, logs/anchorline.log).
+- Live run: `start.bat` -> scripts/run_live.py (paper guard, keep-awake incl. DISPLAY - this laptop uses Modern
+  Standby and sleeps when the screen goes off -, auto-restart, logs/anchorline.log). Watchdog (app/watchdog.py):
+  scheduler job "heartbeat" every minute; run_live restarts the app after a sleep gap (>3 min) or no heartbeat
+  for 10 min, logging to run_log job "watchdog" (+ email to BUILDER_ALERT_EMAIL if set). On every start:
+  reconcile_startup -> news_startup -> exits_startup. misfire_grace_time 900 s. Lid close still sleeps the laptop.
   A socket lock (127.0.0.1:47653) stops a second scheduler copy. Emergency: scripts/emergency_stop.py.
 - Scheduler starts inside the web app when RUN_SCHEDULER=true (or `scripts/run_scheduler.py`). Buys also need
   TRADING_ENABLED=true; DRY_RUN=true means nothing is sent to Alpaca.

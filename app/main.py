@@ -52,7 +52,19 @@ def health() -> dict:
         "trading_enabled": s.TRADING_ENABLED,
         "dry_run": s.DRY_RUN,
         "scheduler": s.RUN_SCHEDULER,
+        "heartbeat_age_s": _heartbeat_age(),
     }
+
+
+def _heartbeat_age():
+    try:
+        from app.db import SessionLocal
+        from app.watchdog import heartbeat_age_s
+        with SessionLocal() as session:
+            age = heartbeat_age_s(session)
+        return None if age is None else round(age)
+    except Exception:  # noqa: BLE001 - health must always answer
+        return None
 
 
 @app.get("/", response_class=HTMLResponse)
